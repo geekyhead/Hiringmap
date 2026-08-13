@@ -34,6 +34,11 @@ class CrawlRun(Base):
     errors: Mapped[list[dict[str, Any]]] = mapped_column(
         postgresql.JSONB, nullable=False, server_default=sa.text("'[]'::jsonb")
     )
+    #: Companies this run covered. Expiry compares against the previous run's
+    #: coverage, so a board that drops to zero roles still expires them.
+    company_ids: Mapped[list[int]] = mapped_column(
+        postgresql.JSONB, nullable=False, server_default=sa.text("'[]'::jsonb")
+    )
 
     # No DESC in these: a btree scans backwards just as happily, and declaring
     # a direction turns them into expression indexes that Alembic cannot diff.
@@ -62,6 +67,13 @@ class GeocodeCache(Base):
     lng: Mapped[float | None] = mapped_column(sa.Double)
     confidence: Mapped[GeocodeConfidence | None] = mapped_column(pg_enum(GeocodeConfidence))
     provider: Mapped[str] = mapped_column(sa.String(64), nullable=False)
+    # The resolved place, not just where it is. The city is part of the job
+    # fingerprint, so re-deriving it on a cache hit would make dedup depend on
+    # whether the cache was warm.
+    city: Mapped[str | None] = mapped_column(sa.String(160))
+    locality: Mapped[str | None] = mapped_column(sa.String(160))
+    state: Mapped[str | None] = mapped_column(sa.String(120))
+    label: Mapped[str | None] = mapped_column(sa.Text)
     created_at: Mapped[dt.datetime] = mapped_column(
         sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
     )

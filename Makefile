@@ -40,6 +40,29 @@ revision: ## Autogenerate a migration: make revision m="add x"
 seed: ## Load the development seed dataset (idempotent)
 	cd $(API) && $(UV) run python -m hiringmap.scripts.seed
 
+.PHONY: ingest
+ingest: ## Crawl one adapter: make ingest a=greenhouse
+	cd $(API) && $(UV) run python -m hiringmap.ingest run --adapter $(a)
+
+.PHONY: ingest-all
+ingest-all: ## Crawl every enabled Tier 1 adapter
+	cd $(API) && $(UV) run python -m hiringmap.ingest run --adapter greenhouse
+	cd $(API) && $(UV) run python -m hiringmap.ingest run --adapter lever
+	cd $(API) && $(UV) run python -m hiringmap.ingest run --adapter ashby
+
+.PHONY: ingest-stats
+ingest-stats: ## Live counts: companies, jobs, cities, geocode confidence
+	cd $(API) && $(UV) run python -m hiringmap.ingest stats
+
+.PHONY: adapters
+adapters: ## List adapters, their flags, and their target counts
+	cd $(API) && $(UV) run python -m hiringmap.ingest list-adapters
+
+.PHONY: probe
+probe: ## Find live board tokens: make probe a=greenhouse
+	cd $(API) && $(UV) run python -m hiringmap.ingest probe \
+		--adapter $(a) --tokens src/hiringmap/ingest/data/board_candidates.txt
+
 .PHONY: api
 api: ## Run the API with reload
 	cd $(API) && $(UV) run uvicorn hiringmap.main:app --reload --port 8000

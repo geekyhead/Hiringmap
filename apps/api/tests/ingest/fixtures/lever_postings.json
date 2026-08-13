@@ -1,0 +1,44 @@
+[
+  {
+    "id": "a1b2c3d4-0000-4000-8000-000000000001",
+    "text": "Machine Learning Engineer",
+    "hostedUrl": "https://jobs.lever.co/tessellate/a1b2c3d4-0000-4000-8000-000000000001",
+    "applyUrl": "https://jobs.lever.co/tessellate/a1b2c3d4-0000-4000-8000-000000000001/apply",
+    "createdAt": 1785312000000,
+    "workplaceType": "hybrid",
+    "categories": {
+      "commitment": "Full-time",
+      "department": "Data",
+      "team": "ML Platform",
+      "location": "Hyderabad, HITEC City",
+      "allLocations": ["Hyderabad, HITEC City", "Bengaluru, Whitefield"]
+    },
+    "descriptionPlain": "You will build ranking models. 4-7 years of experience required."
+  },
+  {
+    "id": "a1b2c3d4-0000-4000-8000-000000000002",
+    "text": "Engineering Manager, Platform",
+    "hostedUrl": "https://jobs.lever.co/tessellate/a1b2c3d4-0000-4000-8000-000000000002",
+    "createdAt": 1785398400000,
+    "workplaceType": "on-site",
+    "categories": {
+      "commitment": "Full-time",
+      "department": "Engineering",
+      "location": "Pune, Hinjewadi"
+    },
+    "descriptionPlain": "Lead a team of eight."
+  },
+  {
+    "id": "a1b2c3d4-0000-4000-8000-000000000003",
+    "text": "Technical Writer",
+    "hostedUrl": "https://jobs.lever.co/tessellate/a1b2c3d4-0000-4000-8000-000000000003",
+    "createdAt": 1785398400000,
+    "workplaceType": "remote",
+    "categories": {
+      "commitment": "Contract",
+      "department": "Marketing",
+      "location": "Remote"
+    },
+    "descriptionPlain": "Document the API surface."
+  }
+]

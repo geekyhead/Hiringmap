@@ -5,9 +5,15 @@ from __future__ import annotations
 
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+#: Reserved TLDs that can never belong to us. A contact URL on one of these is
+#: a placeholder, and crawling anyone's server while advertising an
+#: unreachable contact address is how a bot earns a permanent block.
+PLACEHOLDER_TLDS = (".example", ".invalid", ".test", ".localhost")
 
 
 class Settings(BaseSettings):
@@ -105,6 +111,35 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
+
+    @property
+    def crawl_user_agent_header(self) -> str:
+        """What every outbound request identifies itself as.
+
+        The contact URL is inline so a site owner who sees us in their logs can
+        reach a human instead of reaching for a firewall rule.
+        """
+        return f"{self.crawl_user_agent} (+{self.crawl_contact_url})"
+
+    @property
+    def crawl_identity_is_placeholder(self) -> bool:
+        host = (urlsplit(self.crawl_contact_url).hostname or "").lower()
+        if not host:
+            return True
+        return any(host == tld.lstrip(".") or host.endswith(tld) for tld in PLACEHOLDER_TLDS)
+
+    def check_crawl_identity(self) -> None:
+        """Fail loudly rather than crawl the internet anonymously.
+
+        Local runs against public ATS APIs with a placeholder are fine. A
+        deployed crawler with nowhere to complain to is not.
+        """
+        if self.environment in ("staging", "production") and self.crawl_identity_is_placeholder:
+            raise RuntimeError(
+                f"CRAWL_CONTACT_URL is still a placeholder ({self.crawl_contact_url!r}) "
+                f"in environment={self.environment!r}. Set it to a real, reachable URL "
+                "on a domain we own before crawling anything."
+            )
 
 
 @lru_cache(maxsize=1)

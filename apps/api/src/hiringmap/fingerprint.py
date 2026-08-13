@@ -70,6 +70,14 @@ def normalize_title(title: str) -> str:
     return normalize(title)
 
 
+def slugify(value: str, *, max_length: int = 160) -> str:
+    """URL-safe identifier. Company slugs are derived from the normalized name,
+    so two adapters spelling a company differently still land on one row."""
+    slug = normalize_company(value).replace(" ", "-")
+    slug = re.sub(r"-{2,}", "-", slug).strip("-")
+    return slug[:max_length].rstrip("-") or "unknown"
+
+
 def job_fingerprint(company_name: str, title: str, city_normalized: str | None) -> str:
     """sha256 over company, title and city. Remote roles use an empty city."""
     parts = (

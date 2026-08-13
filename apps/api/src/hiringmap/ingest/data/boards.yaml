@@ -1,0 +1,61 @@
+# ATS board tokens to crawl, per adapter.
+#
+# Produced by `python -m hiringmap.ingest probe` against
+# data/board_candidates.txt and filtered to boards that actually list jobs in
+# an Indian city. Re-run the probe after adding candidates:
+#
+#   make probe a=greenhouse
+#
+# Safe to hand-edit. Order is preserved and duplicates are dropped on load.
+
+greenhouse:
+  - airbnb
+  - cockroachlabs
+  - databricks
+  - datadog
+  - druva
+  - fastly
+  - figma
+  - fivetran
+  - gitlab
+  - glance
+  - groww
+  - jfrog
+  - launchdarkly
+  - lucidmotors
+  - mongodb
+  - netradyne
+  - netskope
+  - newrelic
+  - observeai
+  - okta
+  - phonepe
+  - pingidentity
+  - postman
+  - purestorage
+  - roblox
+  - singlestore
+  - stage
+  - turing
+  - twilio
+  - zoominfo
+  - zscaler
+
+lever:
+  - cred
+  - jumpcloud
+  - kenko
+  - meesho
+  - mindtickle
+  - outreach
+  - paytm
+  - saviynt
+  - sophos
+  - zeta
+
+ashby:
+  - bureau
+  - notion
+  - sarvam
+  - snowflake
+  - temporal

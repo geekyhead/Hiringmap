@@ -1,0 +1,342 @@
+# Job title -> domain rules. Ordered: the FIRST rule that matches wins.
+#
+# Editable without touching code. Patterns are regular expressions matched
+# against the normalized title (lowercased, punctuation stripped, whitespace
+# collapsed), so write them in lowercase with no punctuation. `\b` word
+# boundaries are respected.
+#
+#   domain      one of the Domain enum values
+#   sub_domain  optional free text, shown in the UI
+#   any         list of patterns; the rule fires if ANY matches
+#   none        optional list; the rule is skipped if ANY of these matches
+#
+# Ordering is the whole design. "Data Engineer" must be data_ai, not
+# engineering, so data rules come before generic engineering ones. The first
+# block exists purely for compounds that would otherwise be caught by the
+# wrong general rule.
+
+rules:
+  # ---------------------------------------------------------------------------
+  # Ambiguous compounds. These MUST stay at the top.
+  # ---------------------------------------------------------------------------
+  - domain: sales
+    sub_domain: Sales Engineering
+    any: ["sales engineer", "pre ?sales engineer", "presales"]
+  - domain: support
+    sub_domain: Solutions
+    any:
+      - "solutions? engineer"
+      - "solutions? architect"
+      - "support engineer"
+      - "customer engineer"
+      - "implementation engineer"
+      - "forward deployed engineer"
+      - "field engineer"
+  - domain: marketing
+    sub_domain: Product Marketing
+    any: ["product marketing"]
+  - domain: hr
+    sub_domain: Technical Recruiting
+    any: ["technical recruiter", "engineering recruiter"]
+  - domain: operations
+    sub_domain: Technical Program Management
+    any: ["technical program manager", "\\btpm\\b"]
+  - domain: finance
+    sub_domain: Revenue Operations
+    any: ["revenue operations", "\\brevops\\b", "sales operations"]
+  - domain: engineering
+    sub_domain: Embedded
+    # "Physical Design" is chip layout, not visual design.
+    any: ["physical design", "design verification", "analog design", "circuit design"]
+  - domain: engineering
+    sub_domain: Quality
+    # "Test Design Engineer" and friends: engineering, not design.
+    any: ["test design", "design for test", "\\bdft\\b"]
+
+  # ---------------------------------------------------------------------------
+  # Research
+  # ---------------------------------------------------------------------------
+  - domain: research
+    any:
+      - "research scientist"
+      - "research engineer"
+      - "research associate"
+      - "researcher"
+      - "\\br ?& ?d\\b"
+      - "applied scientist"
+      - "scientist"
+    none: ["user research", "ux research", "market research", "data scientist"]
+
+  # ---------------------------------------------------------------------------
+  # Data and AI. Before engineering, so "data engineer" lands here.
+  # ---------------------------------------------------------------------------
+  - domain: data_ai
+    sub_domain: Machine Learning
+    any:
+      - "machine learning"
+      - "\\bml\\b"
+      - "\\bmlops\\b"
+      - "deep learning"
+      - "\\bnlp\\b"
+      - "natural language"
+      - "computer vision"
+      - "\\bllm\\b"
+      - "generative ai"
+      - "\\bai\\b engineer"
+      - "ai engineer"
+      - "perception engineer"
+      - "recommendation"
+  - domain: data_ai
+    sub_domain: Data Science
+    any: ["data scientist", "data science", "decision scientist"]
+  - domain: data_ai
+    sub_domain: Data Engineering
+    any:
+      - "data engineer"
+      - "data platform"
+      - "data infrastructure"
+      - "big data"
+      - "\\betl\\b"
+      - "data warehouse"
+      - "database engineer"
+      - "data architect"
+  - domain: data_ai
+    sub_domain: Analytics
+    any:
+      - "data analyst"
+      - "analytics engineer"
+      - "analytics"
+      - "business intelligence"
+      - "\\bbi\\b (developer|analyst|engineer)"
+      - "quantitative"
+      - "\\bquant\\b"
+      - "insights analyst"
+      - "reporting analyst"
+
+  # ---------------------------------------------------------------------------
+  # Design
+  # ---------------------------------------------------------------------------
+  - domain: design
+    any:
+      - "designer"
+      - "\\bux\\b"
+      - "\\bui\\b"
+      - "user experience"
+      - "user research"
+      - "design system"
+      - "design lead"
+      - "creative director"
+      - "illustrator"
+      - "\\bdesign\\b"
+
+  # ---------------------------------------------------------------------------
+  # Product
+  # ---------------------------------------------------------------------------
+  - domain: product
+    any:
+      - "product manager"
+      - "product owner"
+      - "product lead"
+      - "head of product"
+      - "\\bcpo\\b"
+      - "product analyst"
+      - "product operations"
+      - "group product"
+
+  # ---------------------------------------------------------------------------
+  # Engineering
+  # ---------------------------------------------------------------------------
+  - domain: engineering
+    sub_domain: Backend
+    any: ["backend", "back end", "server side", "\\bapi\\b engineer"]
+  - domain: engineering
+    sub_domain: Frontend
+    any: ["frontend", "front end", "\\bui\\b engineer", "web developer", "javascript", "react"]
+  - domain: engineering
+    sub_domain: Full Stack
+    any: ["full ?stack"]
+  - domain: engineering
+    sub_domain: Mobile
+    any: ["android", "\\bios\\b", "mobile engineer", "mobile developer", "flutter", "react native"]
+  - domain: engineering
+    sub_domain: Infrastructure
+    any:
+      - "devops"
+      - "site reliability"
+      - "\\bsre\\b"
+      - "platform engineer"
+      - "infrastructure"
+      - "cloud engineer"
+      - "kubernetes"
+      - "systems engineer"
+      - "network engineer"
+      - "database administrator"
+      - "\\bdba\\b"
+  - domain: engineering
+    sub_domain: Security
+    any: ["security engineer", "information security", "appsec", "\\biam\\b", "penetration test", "cyber ?security"]
+  - domain: engineering
+    sub_domain: Quality
+    any: ["\\bqa\\b", "quality assurance", "test engineer", "automation engineer", "sdet"]
+  - domain: engineering
+    sub_domain: Embedded
+    any: ["embedded", "firmware", "\\biot\\b", "hardware engineer", "verification engineer", "physical design", "\\bvlsi\\b", "\\brtl\\b", "silicon"]
+  - domain: engineering
+    sub_domain: Engineering Leadership
+    any: ["engineering manager", "director of engineering", "\\bvp\\b engineering", "head of engineering", "\\bcto\\b", "tech lead", "technical lead"]
+  - domain: engineering
+    any:
+      - "software engineer"
+      - "software developer"
+      - "\\bsde\\b"
+      - "developer"
+      - "programmer"
+      - "\\bjava\\b"
+      - "python"
+      - "golang"
+      - "\\bgo\\b engineer"
+      - "\\bc\\+\\+"
+      - "\\b\\.net\\b"
+      - "dotnet"
+      - "ruby"
+      - "scala"
+      - "rust"
+      - "salesforce"
+      - "\\bsap\\b"
+      - "architect"
+      - "engineer"
+      - "engineering"
+
+  # ---------------------------------------------------------------------------
+  # Sales
+  # ---------------------------------------------------------------------------
+  - domain: sales
+    any:
+      - "account executive"
+      - "\\bsales\\b"
+      - "business development"
+      - "\\bbdr\\b"
+      - "\\bsdr\\b"
+      - "account manager"
+      - "key account"
+      - "partnerships?"
+      - "channel manager"
+      - "inside sales"
+      - "territory manager"
+      - "\\bcro\\b"
+
+  # ---------------------------------------------------------------------------
+  # Marketing
+  # ---------------------------------------------------------------------------
+  - domain: marketing
+    any:
+      - "marketing"
+      - "growth"
+      - "\\bseo\\b"
+      - "\\bsem\\b"
+      - "content (writer|strategist|manager|lead)"
+      - "copywriter"
+      - "technical writer"
+      - "brand"
+      - "communications"
+      - "public relations"
+      - "social media"
+      - "demand generation"
+      - "campaign"
+      - "\\bcmo\\b"
+
+  # ---------------------------------------------------------------------------
+  # Finance
+  # ---------------------------------------------------------------------------
+  - domain: finance
+    any:
+      - "finance"
+      - "financial"
+      - "accountant"
+      - "accounting"
+      - "controller"
+      - "\\bfp ?& ?a\\b"
+      - "treasury"
+      - "audit"
+      - "\\btax\\b"
+      - "payroll"
+      - "\\bcfo\\b"
+      - "billing"
+      - "accounts payable"
+      - "accounts receivable"
+      - "investor relations"
+
+  # ---------------------------------------------------------------------------
+  # People
+  # ---------------------------------------------------------------------------
+  - domain: hr
+    any:
+      - "human resources?"
+      - "\\bhr\\b"
+      - "\\bhrbp\\b"
+      - "talent acquisition"
+      - "recruiter"
+      - "recruiting"
+      - "people (operations|partner|team)"
+      - "people ops"
+      - "compensation and benefits"
+      - "learning and development"
+      - "\\bl ?& ?d\\b"
+      - "employee (relations|engagement|experience)"
+      - "\\bchro\\b"
+
+  # ---------------------------------------------------------------------------
+  # Legal
+  # ---------------------------------------------------------------------------
+  - domain: legal
+    any:
+      - "legal"
+      - "counsel"
+      - "compliance"
+      - "paralegal"
+      - "contracts? manager"
+      - "regulatory"
+      - "\\bpolicy\\b"
+      - "privacy"
+      - "\\bgrc\\b"
+      - "company secretary"
+      - "\\bcompany secretarial\\b"
+
+  # ---------------------------------------------------------------------------
+  # Support
+  # ---------------------------------------------------------------------------
+  - domain: support
+    any:
+      - "customer (support|success|service|experience)"
+      - "technical support"
+      - "support (specialist|analyst|associate|representative)"
+      - "help ?desk"
+      - "service desk"
+      - "implementation (specialist|consultant|manager)"
+      - "onboarding specialist"
+      - "client (services|success)"
+      - "technical account manager"
+
+  # ---------------------------------------------------------------------------
+  # Operations. Last, because "manager" and "analyst" are everywhere.
+  # ---------------------------------------------------------------------------
+  - domain: operations
+    any:
+      - "operations"
+      - "program manager"
+      - "project manager"
+      - "supply chain"
+      - "logistics"
+      - "procurement"
+      - "business analyst"
+      - "strategy"
+      - "chief of staff"
+      - "administrative"
+      - "office manager"
+      - "facilities"
+      - "category manager"
+      - "warehouse"
+      - "vendor manager"
+      - "process (analyst|excellence)"
+      - "\\bcoo\\b"
+      - "general manager"

@@ -84,6 +84,9 @@ class CompanyLocation(Base):
         sa.Index("ix_company_locations_geom", "geom", postgresql_using="gist"),
         sa.Index("ix_company_locations_company_id", "company_id"),
         sa.Index("ix_company_locations_city_normalized", "city_normalized"),
+        # Lets the pipeline upsert offices with ON CONFLICT instead of racing
+        # a select against an insert.
+        sa.UniqueConstraint("company_id", "label", name="uq_company_locations_company_id_label"),
     )
 
     def __repr__(self) -> str:

@@ -1,0 +1,360 @@
+# India gazetteer: the first hop of the geocoder, before any network call.
+#
+# This file is meant to be edited by anyone, not just engineers. Adding a
+# locality is three lines and needs no code change. `make test` will tell you
+# if you break the format.
+#
+# cities:
+#   name        canonical spelling; what ends up in city_normalized
+#   state       for display and disambiguation
+#   lat/lng     the geographic centre of the city
+#   tech_hub    where a city-level geocode is snapped to, because a pin in the
+#               old city centre is wrong for almost every office job. Optional;
+#               falls back to lat/lng.
+#   aliases     every spelling we have seen. Matched case-insensitively after
+#               punctuation is stripped, so "Bangalore, KA" finds "bangalore".
+#
+# localities:
+#   name        canonical locality label
+#   city        must match a canonical city name above
+#   lat/lng     centre of the tech park / neighbourhood
+#   aliases     alternate spellings, including tech park names
+
+cities:
+  - name: Bengaluru
+    state: Karnataka
+    lat: 12.9716
+    lng: 77.5946
+    tech_hub: { lat: 12.9260, lng: 77.6762 }   # Outer Ring Road / Bellandur
+    aliases: [bangalore, bengaluru, bangaluru, banglore, bangalore urban, blr, bengalooru]
+  - name: Mumbai
+    state: Maharashtra
+    lat: 19.0760
+    lng: 72.8777
+    tech_hub: { lat: 19.0662, lng: 72.8688 }   # BKC
+    aliases: [mumbai, bombay, greater mumbai, mumbai suburban, bom]
+  - name: Navi Mumbai
+    state: Maharashtra
+    lat: 19.0330
+    lng: 73.0297
+    aliases: [navi mumbai, new bombay]
+  - name: Thane
+    state: Maharashtra
+    lat: 19.2183
+    lng: 72.9781
+    aliases: [thane, thane west]
+  - name: Delhi
+    state: Delhi
+    lat: 28.6139
+    lng: 77.2090
+    tech_hub: { lat: 28.5494, lng: 77.2500 }   # Nehru Place
+    aliases: [delhi, new delhi, ncr, delhi ncr, national capital region, nct of delhi, del]
+  - name: Gurugram
+    state: Haryana
+    lat: 28.4595
+    lng: 77.0266
+    tech_hub: { lat: 28.4949, lng: 77.0886 }   # DLF Cyber City
+    aliases: [gurugram, gurgaon, gurgaon haryana]
+  - name: Noida
+    state: Uttar Pradesh
+    lat: 28.5355
+    lng: 77.3910
+    tech_hub: { lat: 28.6274, lng: 77.3719 }   # Sector 62
+    aliases: [noida, gautam buddha nagar]
+  - name: Greater Noida
+    state: Uttar Pradesh
+    lat: 28.4744
+    lng: 77.5040
+    aliases: [greater noida, greater noida west]
+  - name: Ghaziabad
+    state: Uttar Pradesh
+    lat: 28.6692
+    lng: 77.4538
+    aliases: [ghaziabad]
+  - name: Faridabad
+    state: Haryana
+    lat: 28.4089
+    lng: 77.3178
+    aliases: [faridabad]
+  - name: Hyderabad
+    state: Telangana
+    lat: 17.3850
+    lng: 78.4867
+    tech_hub: { lat: 17.4435, lng: 78.3772 }   # HITEC City
+    aliases: [hyderabad, secunderabad, hyd, cyberabad]
+  - name: Chennai
+    state: Tamil Nadu
+    lat: 13.0827
+    lng: 80.2707
+    tech_hub: { lat: 12.8996, lng: 80.2209 }   # OMR
+    aliases: [chennai, madras, maa]
+  - name: Pune
+    state: Maharashtra
+    lat: 18.5204
+    lng: 73.8567
+    tech_hub: { lat: 18.5913, lng: 73.7389 }   # Hinjewadi
+    aliases: [pune, poona, pimpri chinchwad, pcmc]
+  - name: Kolkata
+    state: West Bengal
+    lat: 22.5726
+    lng: 88.3639
+    tech_hub: { lat: 22.5760, lng: 88.4310 }   # Salt Lake Sector V
+    aliases: [kolkata, calcutta, ccu]
+  - name: Ahmedabad
+    state: Gujarat
+    lat: 23.0225
+    lng: 72.5714
+    tech_hub: { lat: 23.0120, lng: 72.5100 }   # Prahlad Nagar
+    aliases: [ahmedabad, amdavad]
+  - name: Gandhinagar
+    state: Gujarat
+    lat: 23.2156
+    lng: 72.6369
+    tech_hub: { lat: 23.1600, lng: 72.6840 }   # GIFT City
+    aliases: [gandhinagar, gift city]
+  - name: Jaipur
+    state: Rajasthan
+    lat: 26.9124
+    lng: 75.7873
+    tech_hub: { lat: 26.7800, lng: 75.8400 }   # Sitapura
+    aliases: [jaipur]
+  - name: Chandigarh
+    state: Chandigarh
+    lat: 30.7333
+    lng: 76.7794
+    tech_hub: { lat: 30.7290, lng: 76.8420 }   # Chandigarh IT Park
+    aliases: [chandigarh, tricity]
+  - name: Mohali
+    state: Punjab
+    lat: 30.7046
+    lng: 76.7179
+    aliases: [mohali, sas nagar, sahibzada ajit singh nagar]
+  - name: Kochi
+    state: Kerala
+    lat: 9.9312
+    lng: 76.2673
+    tech_hub: { lat: 10.0102, lng: 76.3618 }   # Infopark Kakkanad
+    aliases: [kochi, cochin, ernakulam]
+  - name: Thiruvananthapuram
+    state: Kerala
+    lat: 8.5241
+    lng: 76.9366
+    tech_hub: { lat: 8.5573, lng: 76.8797 }    # Technopark
+    aliases: [thiruvananthapuram, trivandrum, tvm]
+  - name: Coimbatore
+    state: Tamil Nadu
+    lat: 11.0168
+    lng: 76.9558
+    tech_hub: { lat: 11.0770, lng: 76.9990 }   # Saravanampatti
+    aliases: [coimbatore, kovai]
+  - name: Indore
+    state: Madhya Pradesh
+    lat: 22.7196
+    lng: 75.8577
+    tech_hub: { lat: 22.7500, lng: 75.8900 }   # Crystal IT Park
+    aliases: [indore]
+  - name: Bhopal
+    state: Madhya Pradesh
+    lat: 23.2599
+    lng: 77.4126
+    aliases: [bhopal]
+  - name: Nagpur
+    state: Maharashtra
+    lat: 21.1458
+    lng: 79.0882
+    tech_hub: { lat: 21.0400, lng: 79.0500 }   # MIHAN
+    aliases: [nagpur]
+  - name: Lucknow
+    state: Uttar Pradesh
+    lat: 26.8467
+    lng: 80.9462
+    aliases: [lucknow]
+  - name: Bhubaneswar
+    state: Odisha
+    lat: 20.2961
+    lng: 85.8245
+    tech_hub: { lat: 20.3480, lng: 85.8160 }   # Infocity
+    aliases: [bhubaneswar, bhubaneshwar]
+  - name: Visakhapatnam
+    state: Andhra Pradesh
+    lat: 17.6868
+    lng: 83.2185
+    tech_hub: { lat: 17.7800, lng: 83.3800 }   # Rushikonda
+    aliases: [visakhapatnam, vizag, vishakhapatnam]
+  - name: Vijayawada
+    state: Andhra Pradesh
+    lat: 16.5062
+    lng: 80.6480
+    aliases: [vijayawada, amaravati]
+  - name: Vadodara
+    state: Gujarat
+    lat: 22.3072
+    lng: 73.1812
+    aliases: [vadodara, baroda]
+  - name: Surat
+    state: Gujarat
+    lat: 21.1702
+    lng: 72.8311
+    aliases: [surat]
+  - name: Nashik
+    state: Maharashtra
+    lat: 19.9975
+    lng: 73.7898
+    aliases: [nashik, nasik]
+  - name: Mysuru
+    state: Karnataka
+    lat: 12.2958
+    lng: 76.6394
+    aliases: [mysuru, mysore]
+  - name: Mangaluru
+    state: Karnataka
+    lat: 12.9141
+    lng: 74.8560
+    aliases: [mangaluru, mangalore]
+  - name: Hubballi
+    state: Karnataka
+    lat: 15.3647
+    lng: 75.1240
+    aliases: [hubballi, hubli, hubli dharwad]
+  - name: Madurai
+    state: Tamil Nadu
+    lat: 9.9252
+    lng: 78.1198
+    aliases: [madurai]
+  - name: Tiruchirappalli
+    state: Tamil Nadu
+    lat: 10.7905
+    lng: 78.7047
+    aliases: [tiruchirappalli, trichy, tiruchi]
+  - name: Dehradun
+    state: Uttarakhand
+    lat: 30.3165
+    lng: 78.0322
+    aliases: [dehradun]
+  - name: Jodhpur
+    state: Rajasthan
+    lat: 26.2389
+    lng: 73.0243
+    aliases: [jodhpur]
+  - name: Raipur
+    state: Chhattisgarh
+    lat: 21.2514
+    lng: 81.6296
+    aliases: [raipur]
+  - name: Guwahati
+    state: Assam
+    lat: 26.1445
+    lng: 91.7362
+    aliases: [guwahati, gauhati]
+  - name: Patna
+    state: Bihar
+    lat: 25.5941
+    lng: 85.1376
+    aliases: [patna]
+  - name: Kanpur
+    state: Uttar Pradesh
+    lat: 26.4499
+    lng: 80.3319
+    aliases: [kanpur]
+  - name: Panaji
+    state: Goa
+    lat: 15.4909
+    lng: 73.8278
+    aliases: [panaji, panjim, goa, verna]
+
+localities:
+  # --- Bengaluru ---
+  - { name: Whitefield, city: Bengaluru, lat: 12.9698, lng: 77.7500, aliases: [whitefield, itpl, international tech park bangalore, itpb] }
+  - { name: Electronic City, city: Bengaluru, lat: 12.8452, lng: 77.6602, aliases: [electronic city, electronics city, e city, ecity] }
+  - { name: Koramangala, city: Bengaluru, lat: 12.9352, lng: 77.6245, aliases: [koramangala] }
+  - { name: Indiranagar, city: Bengaluru, lat: 12.9784, lng: 77.6408, aliases: [indiranagar, indira nagar] }
+  - { name: HSR Layout, city: Bengaluru, lat: 12.9116, lng: 77.6474, aliases: [hsr layout, hsr] }
+  - { name: Marathahalli, city: Bengaluru, lat: 12.9591, lng: 77.6974, aliases: [marathahalli] }
+  - { name: Bellandur, city: Bengaluru, lat: 12.9260, lng: 77.6762, aliases: [bellandur] }
+  - { name: Outer Ring Road, city: Bengaluru, lat: 12.9351, lng: 77.6900, aliases: [outer ring road, orr, bangalore orr] }
+  - { name: Sarjapur Road, city: Bengaluru, lat: 12.9010, lng: 77.6900, aliases: [sarjapur road, sarjapur] }
+  - { name: Kadubeesanahalli, city: Bengaluru, lat: 12.9400, lng: 77.6970, aliases: [kadubeesanahalli, kadabeesanahalli] }
+  - { name: Manyata Tech Park, city: Bengaluru, lat: 13.0475, lng: 77.6205, aliases: [manyata tech park, manyata embassy business park, manyata] }
+  - { name: Hebbal, city: Bengaluru, lat: 13.0358, lng: 77.5970, aliases: [hebbal] }
+  - { name: Yeshwanthpur, city: Bengaluru, lat: 13.0234, lng: 77.5502, aliases: [yeshwanthpur, yeshwantpur] }
+  - { name: Domlur, city: Bengaluru, lat: 12.9611, lng: 77.6387, aliases: [domlur, embassy golf links, egl] }
+  - { name: MG Road, city: Bengaluru, lat: 12.9757, lng: 77.6068, aliases: [mg road, mahatma gandhi road] }
+  - { name: JP Nagar, city: Bengaluru, lat: 12.9063, lng: 77.5857, aliases: [jp nagar, jayaprakash narayan nagar] }
+  - { name: Jayanagar, city: Bengaluru, lat: 12.9250, lng: 77.5938, aliases: [jayanagar] }
+  - { name: Bommanahalli, city: Bengaluru, lat: 12.8998, lng: 77.6178, aliases: [bommanahalli] }
+
+  # --- Hyderabad ---
+  - { name: HITEC City, city: Hyderabad, lat: 17.4435, lng: 78.3772, aliases: [hitec city, hitech city, hi tech city, cyber towers] }
+  - { name: Gachibowli, city: Hyderabad, lat: 17.4401, lng: 78.3489, aliases: [gachibowli] }
+  - { name: Madhapur, city: Hyderabad, lat: 17.4483, lng: 78.3915, aliases: [madhapur] }
+  - { name: Kondapur, city: Hyderabad, lat: 17.4707, lng: 78.3573, aliases: [kondapur] }
+  - { name: Financial District, city: Hyderabad, lat: 17.4180, lng: 78.3400, aliases: [financial district, nanakramguda] }
+  - { name: Banjara Hills, city: Hyderabad, lat: 17.4126, lng: 78.4482, aliases: [banjara hills] }
+  - { name: Jubilee Hills, city: Hyderabad, lat: 17.4239, lng: 78.4738, aliases: [jubilee hills] }
+  - { name: Uppal, city: Hyderabad, lat: 17.3980, lng: 78.5590, aliases: [uppal] }
+
+  # --- Pune ---
+  - { name: Hinjewadi, city: Pune, lat: 18.5913, lng: 73.7389, aliases: [hinjewadi, hinjawadi, rajiv gandhi infotech park] }
+  - { name: Magarpatta, city: Pune, lat: 18.5158, lng: 73.9280, aliases: [magarpatta, magarpatta city] }
+  - { name: Kharadi, city: Pune, lat: 18.5515, lng: 73.9470, aliases: [kharadi, eon it park] }
+  - { name: Baner, city: Pune, lat: 18.5590, lng: 73.7868, aliases: [baner] }
+  - { name: Viman Nagar, city: Pune, lat: 18.5679, lng: 73.9143, aliases: [viman nagar] }
+  - { name: Yerwada, city: Pune, lat: 18.5510, lng: 73.8830, aliases: [yerwada, commerzone] }
+  - { name: Aundh, city: Pune, lat: 18.5590, lng: 73.8070, aliases: [aundh] }
+  - { name: Kalyani Nagar, city: Pune, lat: 18.5480, lng: 73.9020, aliases: [kalyani nagar] }
+  - { name: Wakad, city: Pune, lat: 18.5990, lng: 73.7620, aliases: [wakad] }
+
+  # --- Mumbai ---
+  - { name: Bandra Kurla Complex, city: Mumbai, lat: 19.0662, lng: 72.8688, aliases: [bkc, bandra kurla complex, bandra east] }
+  - { name: Powai, city: Mumbai, lat: 19.1176, lng: 72.9060, aliases: [powai] }
+  - { name: Andheri East, city: Mumbai, lat: 19.1150, lng: 72.8690, aliases: [andheri east, andheri, seepz, marol] }
+  - { name: Goregaon, city: Mumbai, lat: 19.1663, lng: 72.8526, aliases: [goregaon, nesco] }
+  - { name: Lower Parel, city: Mumbai, lat: 18.9960, lng: 72.8250, aliases: [lower parel, worli] }
+  - { name: Malad, city: Mumbai, lat: 19.1870, lng: 72.8480, aliases: [malad, mindspace malad] }
+  - { name: Vikhroli, city: Mumbai, lat: 19.1100, lng: 72.9330, aliases: [vikhroli] }
+  - { name: Airoli, city: Navi Mumbai, lat: 19.1590, lng: 72.9990, aliases: [airoli, mindspace airoli] }
+  - { name: Vashi, city: Navi Mumbai, lat: 19.0770, lng: 73.0000, aliases: [vashi] }
+
+  # --- Delhi NCR ---
+  - { name: DLF Cyber City, city: Gurugram, lat: 28.4949, lng: 77.0886, aliases: [cyber city, cybercity, dlf cyber city, dlf phase 2, dlf phase ii] }
+  - { name: Cyber Hub, city: Gurugram, lat: 28.4950, lng: 77.0890, aliases: [cyber hub, cyberhub] }
+  - { name: Udyog Vihar, city: Gurugram, lat: 28.5021, lng: 77.0855, aliases: [udyog vihar] }
+  - { name: Golf Course Road, city: Gurugram, lat: 28.4420, lng: 77.0990, aliases: [golf course road, sector 43] }
+  - { name: Sohna Road, city: Gurugram, lat: 28.4090, lng: 77.0380, aliases: [sohna road] }
+  - { name: Manesar, city: Gurugram, lat: 28.3540, lng: 76.9380, aliases: [manesar, imt manesar] }
+  - { name: Sector 62, city: Noida, lat: 28.6274, lng: 77.3719, aliases: [sector 62, sector 62 noida, noida sector 62] }
+  - { name: Sector 63, city: Noida, lat: 28.6270, lng: 77.3810, aliases: [sector 63, sector 63 noida] }
+  - { name: Sector 16, city: Noida, lat: 28.5780, lng: 77.3170, aliases: [sector 16, sector 16 noida] }
+  - { name: Nehru Place, city: Delhi, lat: 28.5494, lng: 77.2500, aliases: [nehru place] }
+  - { name: Connaught Place, city: Delhi, lat: 28.6315, lng: 77.2167, aliases: [connaught place, cp, rajiv chowk] }
+  - { name: Okhla, city: Delhi, lat: 28.5355, lng: 77.2730, aliases: [okhla, okhla industrial area] }
+  - { name: Aerocity, city: Delhi, lat: 28.5510, lng: 77.1200, aliases: [aerocity] }
+
+  # --- Chennai ---
+  - { name: Old Mahabalipuram Road, city: Chennai, lat: 12.8996, lng: 80.2209, aliases: [omr, old mahabalipuram road, rajiv gandhi salai] }
+  - { name: Sholinganallur, city: Chennai, lat: 12.9010, lng: 80.2279, aliases: [sholinganallur] }
+  - { name: Perungudi, city: Chennai, lat: 12.9650, lng: 80.2450, aliases: [perungudi] }
+  - { name: Guindy, city: Chennai, lat: 13.0067, lng: 80.2206, aliases: [guindy] }
+  - { name: Taramani, city: Chennai, lat: 12.9880, lng: 80.2480, aliases: [taramani, tidel park] }
+  - { name: Ambattur, city: Chennai, lat: 13.1143, lng: 80.1548, aliases: [ambattur] }
+  - { name: Siruseri, city: Chennai, lat: 12.8230, lng: 80.2270, aliases: [siruseri, siruseri it park] }
+
+  # --- Kolkata ---
+  - { name: Salt Lake Sector V, city: Kolkata, lat: 22.5760, lng: 88.4310, aliases: [salt lake sector v, sector v, salt lake, saltlake sector 5, sector 5 salt lake] }
+  - { name: New Town, city: Kolkata, lat: 22.5800, lng: 88.4700, aliases: [new town, rajarhat, newtown] }
+  - { name: Park Street, city: Kolkata, lat: 22.5530, lng: 88.3520, aliases: [park street] }
+
+  # --- Rest ---
+  - { name: SG Highway, city: Ahmedabad, lat: 23.0300, lng: 72.5100, aliases: [sg highway, sarkhej gandhinagar highway] }
+  - { name: Prahlad Nagar, city: Ahmedabad, lat: 23.0120, lng: 72.5100, aliases: [prahlad nagar] }
+  - { name: Infopark, city: Kochi, lat: 10.0102, lng: 76.3618, aliases: [infopark, info park kakkanad] }
+  - { name: Kakkanad, city: Kochi, lat: 10.0159, lng: 76.3419, aliases: [kakkanad] }
+  - { name: Technopark, city: Thiruvananthapuram, lat: 8.5573, lng: 76.8797, aliases: [technopark, techno park] }
+  - { name: Chandigarh IT Park, city: Chandigarh, lat: 30.7290, lng: 76.8420, aliases: [it park, rajiv gandhi chandigarh technology park] }
+  - { name: Saravanampatti, city: Coimbatore, lat: 11.0770, lng: 76.9990, aliases: [saravanampatti] }
+  - { name: Peelamedu, city: Coimbatore, lat: 11.0300, lng: 77.0300, aliases: [peelamedu] }
+  - { name: Sitapura, city: Jaipur, lat: 26.7800, lng: 75.8400, aliases: [sitapura] }
+  - { name: Crystal IT Park, city: Indore, lat: 22.7500, lng: 75.8900, aliases: [crystal it park, vijay nagar indore] }
+  - { name: Infocity, city: Bhubaneswar, lat: 20.3480, lng: 85.8160, aliases: [infocity, info city] }
+  - { name: Rushikonda, city: Visakhapatnam, lat: 17.7800, lng: 83.3800, aliases: [rushikonda] }
+  - { name: MIHAN, city: Nagpur, lat: 21.0400, lng: 79.0500, aliases: [mihan] }

@@ -1,0 +1,63 @@
+{
+  "jobs": [
+    {
+      "id": "11111111-2222-3333-4444-555555555555",
+      "title": "Senior Platform Engineer",
+      "location": "Bengaluru",
+      "secondaryLocations": [{ "location": "Gurugram, Cyber City" }],
+      "department": "Engineering",
+      "team": "Platform",
+      "isListed": true,
+      "isRemote": false,
+      "employmentType": "FullTime",
+      "publishedAt": "2026-08-05T10:00:00.000Z",
+      "jobUrl": "https://jobs.ashbyhq.com/northwind/11111111-2222-3333-4444-555555555555",
+      "applyUrl": "https://jobs.ashbyhq.com/northwind/11111111-2222-3333-4444-555555555555/application",
+      "descriptionPlain": "Own our Kubernetes platform. Minimum 6 years of experience.",
+      "address": {
+        "postalAddress": {
+          "addressLocality": "Bengaluru",
+          "addressRegion": "Karnataka",
+          "addressCountry": "IN"
+        }
+      },
+      "compensation": {
+        "compensationTiers": [
+          {
+            "components": [
+              {
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "INR",
+                "minValue": 4500000,
+                "maxValue": 7000000
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "11111111-2222-3333-4444-666666666666",
+      "title": "Draft role, not published",
+      "location": "Bengaluru",
+      "isListed": false,
+      "isRemote": false,
+      "jobUrl": "https://jobs.ashbyhq.com/northwind/draft",
+      "applyUrl": "https://jobs.ashbyhq.com/northwind/draft/application",
+      "descriptionPlain": "Should never be ingested."
+    },
+    {
+      "id": "11111111-2222-3333-4444-777777777777",
+      "title": "Customer Success Manager",
+      "location": "Remote",
+      "isListed": true,
+      "isRemote": true,
+      "employmentType": "FullTime",
+      "publishedAt": "2026-08-06T10:00:00.000Z",
+      "jobUrl": "https://jobs.ashbyhq.com/northwind/csm",
+      "applyUrl": "https://jobs.ashbyhq.com/northwind/csm/application",
+      "descriptionPlain": "Own a book of Indian enterprise accounts."
+    }
+  ]
+}

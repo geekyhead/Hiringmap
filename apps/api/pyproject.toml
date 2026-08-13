@@ -14,15 +14,21 @@ dependencies = [
     "pydantic-settings>=2.7",
     "structlog>=24.4",
     "redis>=5.2",
+    "httpx>=0.28",
+    "anthropic>=0.40",
+    "pyyaml>=6.0",
+    "selectolax>=0.3.21",
+    "typer>=0.15",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.25",
-    "httpx>=0.28",
+    "respx>=0.22",
     "mypy>=1.14",
     "ruff>=0.9",
+    "types-pyyaml>=6.0",
 ]
 
 [build-system]
@@ -52,7 +58,12 @@ select = [
     "RUF",
 ]
 ignore = [
-    "B008",  # FastAPI's Depends() in defaults is the documented idiom
+    "B008",   # FastAPI's Depends() in defaults is the documented idiom
+    # En dashes are load-bearing, not typos: job descriptions write "3–5 years"
+    # and locations write "Bengaluru – Whitefield", so the parsers must match them.
+    "RUF001",
+    "RUF002",
+    "RUF003",
 ]
 # TC001/TC002/TC003 (move imports into a type-checking block) are deliberately
 # not enabled. FastAPI, Pydantic and SQLAlchemy all evaluate annotations at

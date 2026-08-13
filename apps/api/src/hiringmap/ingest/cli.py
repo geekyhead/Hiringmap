@@ -1,0 +1,285 @@
+"""Ingestion CLI.
+
+python -m hiringmap.ingest run --adapter greenhouse
+python -m hiringmap.ingest run --adapter lever --target razorpay
+python -m hiringmap.ingest stats
+python -m hiringmap.ingest probe --adapter ashby --tokens candidates.txt
+"""
+
+from __future__ import annotations
+
+import asyncio
+import pathlib
+from typing import Annotated
+
+import sqlalchemy as sa
+import typer
+
+from hiringmap.config import get_settings
+from hiringmap.db import create_engine, create_session_factory
+from hiringmap.enums import GeocodeConfidence, JobStatus
+from hiringmap.ingest.client import CrawlClient
+from hiringmap.ingest.registry import ADAPTERS, UNAVAILABLE, get_adapter_spec, targets_for
+from hiringmap.ingest.runner import expire_stale_jobs, run_adapter
+from hiringmap.logging import configure_logging, get_logger
+from hiringmap.models import Company, CompanyLocation, CrawlRun, Job
+
+log = get_logger(__name__)
+app = typer.Typer(add_completion=False, help="HiringMap ingestion")
+
+
+@app.command("list-adapters")
+def list_adapters() -> None:
+    """Show every adapter, whether it is enabled, and how many targets it has."""
+    settings = get_settings()
+    typer.echo(f"{'adapter':<16}{'enabled':<10}{'priority':<10}targets")
+    for name, spec in sorted(ADAPTERS.items()):
+        enabled = "yes" if spec.is_enabled(settings) else "no"
+        typer.echo(f"{name:<16}{enabled:<10}{spec.priority:<10}{len(targets_for(name))}")
+    for name, reason in sorted(UNAVAILABLE.items()):
+        typer.echo(f"{name:<16}{'-':<10}{'-':<10}{reason}")
+
+
+@app.command("run")
+def run(
+    adapter: Annotated[str, typer.Option(help="Adapter name, e.g. greenhouse")],
+    target: Annotated[
+        list[str] | None, typer.Option(help="Board token. Repeatable. Defaults to boards.yaml.")
+    ] = None,
+    limit: Annotated[int | None, typer.Option(help="Only crawl the first N targets")] = None,
+) -> None:
+    """Crawl one adapter's boards and upsert everything found."""
+    configure_logging()
+    asyncio.run(_run(adapter, target, limit))
+
+
+async def _run(adapter_name: str, targets: list[str] | None, limit: int | None) -> None:
+    settings = get_settings()
+    spec = get_adapter_spec(adapter_name)
+    if not spec.is_enabled(settings):
+        raise typer.BadParameter(
+            f"adapter {adapter_name!r} is disabled. "
+            f"Set ADAPTER_{adapter_name.upper()}_ENABLED=true to use it."
+        )
+
+    engine = create_engine(settings)
+    session_factory = create_session_factory(engine)
+    try:
+        async with CrawlClient(settings) as client:
+            report = await run_adapter(
+                session_factory,
+                client,
+                spec,
+                targets=targets or None,
+                settings=settings,
+                limit=limit,
+            )
+    finally:
+        await engine.dispose()
+
+    outcome = report.outcome
+    assert outcome is not None
+    typer.echo("")
+    typer.echo(f"adapter            {report.adapter}")
+    typer.echo(
+        f"targets            {report.targets_succeeded} ok / "
+        f"{report.targets_failed} failed / {report.targets_attempted} attempted"
+    )
+    typer.echo(f"jobs found         {outcome.jobs_found}")
+    typer.echo(f"  new              {outcome.jobs_new}")
+    typer.echo(f"  updated          {outcome.jobs_updated}")
+    typer.echo(f"  skipped          {outcome.jobs_skipped}  (outside India or unplaceable)")
+    typer.echo(f"  expired          {outcome.jobs_expired}")
+    typer.echo(f"companies new      {outcome.companies_new}")
+    typer.echo(f"locations new      {outcome.locations_new}")
+    typer.echo(f"classifier         {report.classifier}")
+    typer.echo(f"geocoder           {report.geocoder}")
+    typer.echo(f"duration           {report.duration_seconds}s")
+    if report.unresolved_locations:
+        typer.echo("")
+        typer.echo("top unresolved locations (candidates for gazetteer.yaml):")
+        for query, count in report.unresolved_locations:
+            typer.echo(f"  {count:>4}  {query}")
+
+
+@app.command("stats")
+def stats() -> None:
+    """Live counts. This is what "Phase 1 is done" is measured against."""
+    configure_logging()
+    asyncio.run(_stats())
+
+
+async def _stats() -> None:
+    engine = create_engine()
+    session_factory = create_session_factory(engine)
+    try:
+        async with session_factory() as session:
+            active = Job.status == JobStatus.ACTIVE
+
+            totals = (
+                await session.execute(
+                    sa.select(
+                        sa.select(sa.func.count()).select_from(Company).scalar_subquery(),
+                        sa.select(sa.func.count()).select_from(CompanyLocation).scalar_subquery(),
+                        sa.select(sa.func.count()).select_from(Job).where(active).scalar_subquery(),
+                        sa.select(sa.func.count())
+                        .select_from(Job)
+                        .where(Job.status == JobStatus.EXPIRED)
+                        .scalar_subquery(),
+                    )
+                )
+            ).one()
+            companies, locations, active_jobs, expired_jobs = totals
+
+            cities = (
+                await session.execute(
+                    sa.select(
+                        CompanyLocation.city_normalized,
+                        sa.func.count(sa.distinct(Company.id)).label("companies"),
+                        sa.func.count(Job.id).label("jobs"),
+                    )
+                    .select_from(CompanyLocation)
+                    .join(Company, Company.id == CompanyLocation.company_id)
+                    .join(Job, sa.and_(Job.location_id == CompanyLocation.id, active))
+                    .group_by(CompanyLocation.city_normalized)
+                    .order_by(sa.desc("jobs"))
+                )
+            ).all()
+
+            domains = (
+                await session.execute(
+                    sa.select(Job.domain, sa.func.count())
+                    .where(active)
+                    .group_by(Job.domain)
+                    .order_by(sa.desc(sa.func.count()))
+                )
+            ).all()
+
+            confidence = (
+                await session.execute(
+                    sa.select(CompanyLocation.geocode_confidence, sa.func.count())
+                    .group_by(CompanyLocation.geocode_confidence)
+                    .order_by(sa.desc(sa.func.count()))
+                )
+            ).all()
+
+            runs = (
+                await session.execute(
+                    sa.select(
+                        CrawlRun.adapter,
+                        CrawlRun.status,
+                        sa.func.count(),
+                        sa.func.max(CrawlRun.started_at),
+                    )
+                    .group_by(CrawlRun.adapter, CrawlRun.status)
+                    .order_by(CrawlRun.adapter)
+                )
+            ).all()
+    finally:
+        await engine.dispose()
+
+    typer.echo(f"companies          {companies}")
+    typer.echo(f"locations          {locations}")
+    typer.echo(f"active jobs        {active_jobs}")
+    typer.echo(f"expired jobs       {expired_jobs}")
+
+    metros_over_50 = [row for row in cities if row.jobs >= 50]
+    typer.echo("")
+    typer.echo(f"cities with jobs   {len(cities)}  ({len(metros_over_50)} with 50+)")
+    for row in cities[:15]:
+        typer.echo(f"  {row.jobs:>6}  {row.companies:>4} cos  {row.city_normalized}")
+
+    typer.echo("")
+    typer.echo("domains")
+    for domain, count in domains:
+        typer.echo(f"  {count:>6}  {domain}")
+
+    typer.echo("")
+    typer.echo("geocode confidence")
+    total_locations = sum(count for _, count in confidence) or 1
+    for level, count in confidence:
+        share = 100 * count / total_locations
+        typer.echo(f"  {count:>6}  {share:5.1f}%  {level}")
+    exact_or_locality = sum(
+        count
+        for level, count in confidence
+        if level in (GeocodeConfidence.EXACT, GeocodeConfidence.LOCALITY)
+    )
+    typer.echo(f"  {100 * exact_or_locality / total_locations:5.1f}% better than city-level")
+
+    typer.echo("")
+    typer.echo("crawl runs")
+    for adapter, status, count, last in runs:
+        typer.echo(f"  {adapter:<14}{status:<10}{count:>5}   last {last:%Y-%m-%d %H:%M}")
+
+
+@app.command("expire")
+def expire() -> None:
+    """Apply the hard TTL to anything still marked active."""
+    configure_logging()
+    asyncio.run(_expire())
+
+
+async def _expire() -> None:
+    engine = create_engine()
+    session_factory = create_session_factory(engine)
+    try:
+        async with session_factory() as session:
+            count = await expire_stale_jobs(session)
+    finally:
+        await engine.dispose()
+    typer.echo(f"expired {count} jobs past the hard TTL")
+
+
+@app.command("probe")
+def probe(
+    adapter: Annotated[str, typer.Option(help="Adapter to probe")],
+    tokens: Annotated[pathlib.Path, typer.Option(help="File with one candidate token per line")],
+    out: Annotated[pathlib.Path | None, typer.Option(help="Write valid tokens here")] = None,
+    min_india_jobs: Annotated[int, typer.Option(help="Keep boards with at least this many")] = 1,
+) -> None:
+    """Check which candidate board tokens are real and hire in India.
+
+    Cheap and read-only: one request per token, at the usual rate limit,
+    against the same public endpoints the adapter uses.
+    """
+    configure_logging()
+    asyncio.run(_probe(adapter, tokens, out, min_india_jobs))
+
+
+async def _probe(
+    adapter_name: str,
+    tokens_path: pathlib.Path,
+    out_path: pathlib.Path | None,
+    min_india_jobs: int,
+) -> None:
+    from hiringmap.ingest.probe import probe_tokens
+
+    candidates = [
+        line.strip()
+        for line in tokens_path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
+    spec = get_adapter_spec(adapter_name)
+
+    async with CrawlClient() as client:
+        results = await probe_tokens(client, spec, candidates)
+
+    keepers = [r for r in results if r.india_jobs >= min_india_jobs]
+    typer.echo("")
+    for result in sorted(results, key=lambda r: r.india_jobs, reverse=True):
+        marker = "keep" if result.india_jobs >= min_india_jobs else "    "
+        typer.echo(
+            f"{marker}  {result.token:<32}{result.status:<12}"
+            f"total={result.total_jobs:<5} india={result.india_jobs}"
+        )
+    typer.echo("")
+    typer.echo(f"{len(keepers)}/{len(results)} boards hire in India")
+
+    if out_path is not None:
+        out_path.write_text("\n".join(r.token for r in keepers) + "\n", encoding="utf-8")
+        typer.echo(f"wrote {len(keepers)} tokens to {out_path}")
+
+
+if __name__ == "__main__":
+    app()

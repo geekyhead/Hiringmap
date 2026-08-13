@@ -1,0 +1,50 @@
+{
+  "jobs": [
+    {
+      "id": 4012345,
+      "internal_job_id": 3001,
+      "title": "Senior Backend Engineer",
+      "absolute_url": "https://boards.greenhouse.io/peregrine/jobs/4012345",
+      "updated_at": "2026-07-30T09:12:00-04:00",
+      "first_published": "2026-07-28T09:12:00-04:00",
+      "location": { "name": "Bengaluru, India" },
+      "offices": [{ "id": 1, "name": "Bengaluru, Whitefield", "location": "India" }],
+      "departments": [{ "id": 11, "name": "Engineering" }],
+      "content": "&lt;p&gt;We are looking for an engineer with &lt;strong&gt;5-8 years&lt;/strong&gt; of experience building payment systems.&lt;/p&gt;"
+    },
+    {
+      "id": 4012346,
+      "title": "Data Scientist, Risk",
+      "absolute_url": "https://boards.greenhouse.io/peregrine/jobs/4012346",
+      "updated_at": "2026-08-01T09:12:00-04:00",
+      "location": { "name": "Mumbai, India" },
+      "offices": [
+        { "id": 2, "name": "Mumbai, BKC", "location": "India" },
+        { "id": 1, "name": "Bengaluru, Whitefield", "location": "India" }
+      ],
+      "departments": [{ "id": 12, "name": "Data" }],
+      "content": "&lt;p&gt;Own fraud models end to end.&lt;/p&gt;"
+    },
+    {
+      "id": 4012347,
+      "title": "Staff Product Designer",
+      "absolute_url": "https://boards.greenhouse.io/peregrine/jobs/4012347",
+      "updated_at": "2026-08-02T09:12:00-04:00",
+      "location": { "name": "Remote - India" },
+      "offices": [],
+      "departments": [{ "id": 13, "name": "Design" }],
+      "content": "&lt;p&gt;Remote within India.&lt;/p&gt;"
+    },
+    {
+      "id": 4012348,
+      "title": "Account Executive",
+      "absolute_url": "https://boards.greenhouse.io/peregrine/jobs/4012348",
+      "updated_at": "2026-08-02T09:12:00-04:00",
+      "location": { "name": "San Francisco, CA, United States" },
+      "offices": [{ "id": 3, "name": "San Francisco, CA", "location": "United States" }],
+      "departments": [{ "id": 14, "name": "Sales" }],
+      "content": "&lt;p&gt;Sell to US enterprises.&lt;/p&gt;"
+    }
+  ],
+  "meta": { "total": 4 }
+}

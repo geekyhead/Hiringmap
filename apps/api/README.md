@@ -9,34 +9,121 @@ Every command assumes the stack is up (`make up` from the repo root).
 ```bash
 uv sync --all-extras
 uv run alembic upgrade head
-uv run python -m hiringmap.scripts.seed
-uv run uvicorn hiringmap.main:app --reload --port 8000
+uv run python -m hiringmap.ingest run --adapter greenhouse
+uv run python -m hiringmap.ingest stats
 ```
 
 ## Layout
 
 ```
 src/hiringmap/
-  config.py           Settings, environment-only
-  db.py               Engine, session factory, Redis, FastAPI dependencies
-  enums.py            Every enum, each backed by a native PostgreSQL type
-  fingerprint.py      Dedup identity: normalization + job_fingerprint()
-  logging.py          structlog: console locally, JSON when deployed
-  main.py             App factory
-  schema_compare.py   Autogenerate filtering, shared by env.py and the tests
-  api/v1/             Routes
-  models/             SQLAlchemy models
-  scripts/seed.py     Development seed data
-alembic/versions/     Migrations, numbered by hand
-tests/                Requires a live Postgres. No sqlite fallback.
+  config.py            Settings, environment-only
+  db.py                Engine, session factory, Redis, FastAPI dependencies
+  enums.py             Every enum, each backed by a native PostgreSQL type
+  fingerprint.py       Dedup identity: normalization, slugify, job_fingerprint
+  logging.py           structlog: console locally, JSON when deployed
+  main.py              App factory
+  schema_compare.py    Autogenerate filtering, shared by env.py and the tests
+  api/v1/              Routes
+  models/              SQLAlchemy models
+  ingest/
+    client.py          THE outbound HTTP client. Adapters have no other route out.
+    robots.py          robots.txt fetch, cache and evaluation
+    ratelimit.py       Per-host spacing
+    protocol.py        The SourceAdapter contract
+    adapters/          Tier 1 implementations + Tier 4 stubs
+    geocode/           Gazetteer, provider chain, deterministic jitter
+    classify/          Rules, LLM fallback, cache
+    pipeline.py        The only place job data is written
+    runner.py          Per-target crawl runs and crawl_runs bookkeeping
+    probe.py           Board-token discovery
+    cli.py             python -m hiringmap.ingest
+    data/              gazetteer.yaml, domain_rules.yaml, boards.yaml
+  scripts/seed.py      Development seed data
+alembic/versions/      Migrations, numbered by hand
+tests/                 Requires a live Postgres. No sqlite fallback, no network.
 ```
+
+## The ingestion pipeline
+
+```
+discover -> normalize -> classify -> geocode -> fingerprint -> dedupe -> upsert
+```
+
+Each stage is independently testable and none of them know about each other.
+Adapters produce `RawJob` and nothing else: they never touch the database,
+never geocode, never classify, and never make an HTTP call of their own. A test
+asserts that last one by grepping the adapter package for `httpx`.
+
+**Everything outbound goes through `CrawlClient`.** It enforces robots.txt,
+per-host rate limiting (1 req/sec default, slower if `Crawl-delay` asks), a
+User-Agent naming us with a reachable contact URL, timeouts, and retry with
+exponential backoff. In staging or production it refuses to start while
+`CRAWL_CONTACT_URL` is still a placeholder.
+
+**Dedup.** `fingerprint = sha256(company | title | city)`, with no source id in
+it, so the same opening from two sources collides deliberately. On collision
+the incumbent row wins unless the newcomer's source strictly outranks it
+(`SOURCE_PRIORITY`), in which case `apply_url` and `canonical_source` upgrade.
+Both sources are always recorded in `job_sources`.
+
+**A job in two cities becomes two rows.** Not a duplicate — the role exists in
+both places and a candidate filtering to Pune has to see it. Their fingerprints
+differ by city.
+
+**Expiry.** A job is expired once its own source has missed it in two
+consecutive completed runs of the same target. "Two" is measured against
+`crawl_runs.started_at` rather than a counter, and `crawl_runs.company_ids`
+records what each run covered — without that, a board that drops to zero open
+roles would expire nothing.
+
+## Editing the data files without touching code
+
+Both are YAML and both are validated by tests, so a mistake fails CI rather
+than silently misplacing jobs.
+
+`ingest/data/gazetteer.yaml` — cities and localities with coordinates and
+aliases. City-level matches snap to a `tech_hub` centroid so pins land in the
+office district, then get a deterministic ~300m jitter so they do not stack.
+
+`ingest/data/domain_rules.yaml` — ordered title patterns, first match wins.
+Ordering is the whole design: "Data Engineer" must be `data_ai` and "Sales
+Engineer" must be `sales`, so the ambiguous compounds sit in a block at the
+top. `python -m hiringmap.ingest run` prints the titles nothing matched;
+promote the frequent ones.
+
+## Board discovery
+
+Knowing which boards to crawl is the hard part; the adapters are easy.
+
+```bash
+python -m hiringmap.ingest probe --adapter greenhouse \
+    --tokens src/hiringmap/ingest/data/board_candidates.txt \
+    --out /tmp/valid.txt
+```
+
+One request per token against the same public endpoint the adapter uses, at the
+normal rate limit. Keeps whatever answers with India jobs. Survivors go into
+`ingest/data/boards.yaml`.
+
+## Geocoding, and the one place the brief did not survive contact
+
+Cache first, always — including cached misses. Then the shipped gazetteer, then
+a Nominatim instance, then a paid provider.
+
+**Public Nominatim is not usable and the code refuses it.**
+`nominatim.openstreetmap.org/robots.txt` disallows `/search`, and the OSMF
+usage policy separately forbids bulk geocoding, which is exactly what filling
+this cache is. Point `NOMINATIM_BASE_URL` at a self-hosted instance and the
+provider switches itself on; leave it at the public host and the chain is
+gazetteer-only, which covers every metro that matters.
 
 ## Migrations
 
 ```bash
-make revision m="add company logos"   # autogenerate
-make migrate                          # upgrade head
-make downgrade                        # back one
+make revision m="add company logos"
+make migrate
+make downgrade
 ```
 
 Two things are easy to trip over:
@@ -59,7 +146,8 @@ uv run pytest
 
 They create and drop `hiringmap_test` on every run, migrate it once, and give
 each test a transaction that is rolled back afterwards. Nothing touches the dev
-database.
+database and nothing touches the network — every adapter test runs against
+recorded response shapes through `respx`.
 
 Worth knowing what a few of them defend:
 
@@ -67,5 +155,9 @@ Worth knowing what a few of them defend:
   and the baseline must roll back cleanly.
 - `test_enums.py` — Python, PostgreSQL and `packages/shared-types/src/enums.ts`
   must all agree. Nothing else catches drift across those three.
-- `test_schema.py` — the constraints are enforced by Postgres, not by hope.
-- `test_fingerprint.py` — cross-source dedup behaviour.
+- `test_client.py` — robots compliance, retry behaviour, and the refusal to
+  crawl deployed under a placeholder identity.
+- `test_pipeline.py` — dedup, source-priority upgrades, two-city fan-out, the
+  India filter, and expiry.
+- `test_classification.py` — rule ordering, which is where this gets subtly
+  wrong if nobody is watching.

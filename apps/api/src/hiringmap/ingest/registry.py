@@ -1,0 +1,122 @@
+"""Which adapters exist, whether they are switched on, and what to point them at.
+
+Every Tier 3 source is behind a feature flag so one can be killed without a
+deploy. Tier 4 sources appear here as unavailable, with a reason.
+"""
+
+from __future__ import annotations
+
+import functools
+import pathlib
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import yaml
+
+from hiringmap.config import Settings, get_settings
+from hiringmap.enums import SOURCE_PRIORITY, JobSource
+from hiringmap.ingest.adapters.ashby import AshbyAdapter
+from hiringmap.ingest.adapters.greenhouse import GreenhouseAdapter
+from hiringmap.ingest.adapters.lever import LeverAdapter
+from hiringmap.ingest.client import CrawlClient
+from hiringmap.ingest.protocol import SourceAdapter
+
+BOARDS_PATH = pathlib.Path(__file__).resolve().parent / "data" / "boards.yaml"
+
+AdapterFactory = Callable[[CrawlClient, str], SourceAdapter]
+
+
+@dataclass(frozen=True, slots=True)
+class AdapterSpec:
+    name: str
+    source: JobSource
+    factory: AdapterFactory
+    #: Reads the feature flag off Settings.
+    is_enabled: Callable[[Settings], bool]
+
+    @property
+    def priority(self) -> int:
+        return SOURCE_PRIORITY[self.source]
+
+
+ADAPTERS: dict[str, AdapterSpec] = {
+    "greenhouse": AdapterSpec(
+        name="greenhouse",
+        source=JobSource.GREENHOUSE,
+        factory=GreenhouseAdapter,
+        is_enabled=lambda s: s.adapter_greenhouse_enabled,
+    ),
+    "lever": AdapterSpec(
+        name="lever",
+        source=JobSource.LEVER,
+        factory=LeverAdapter,
+        is_enabled=lambda s: s.adapter_lever_enabled,
+    ),
+    "ashby": AdapterSpec(
+        name="ashby",
+        source=JobSource.ASHBY,
+        factory=AshbyAdapter,
+        is_enabled=lambda s: s.adapter_ashby_enabled,
+    ),
+}
+
+#: Sources that need a signed data partnership. Named here so `list-adapters`
+#: tells the truth about why they are missing rather than staying silent.
+UNAVAILABLE: dict[str, str] = {
+    "naukri_partner": "requires a signed data partnership; no public API",
+    "foundit_partner": "requires a signed data partnership; no public API",
+    "linkedin_partner": "requires a signed data partnership; no public API",
+}
+
+
+def enabled_adapters(settings: Settings | None = None) -> list[AdapterSpec]:
+    settings = settings or get_settings()
+    return [spec for spec in ADAPTERS.values() if spec.is_enabled(settings)]
+
+
+def get_adapter_spec(name: str) -> AdapterSpec:
+    try:
+        return ADAPTERS[name]
+    except KeyError:
+        known = ", ".join(sorted(ADAPTERS))
+        if name in UNAVAILABLE:
+            raise KeyError(f"adapter {name!r} is not implemented: {UNAVAILABLE[name]}") from None
+        raise KeyError(f"unknown adapter {name!r}. Known adapters: {known}") from None
+
+
+@functools.lru_cache(maxsize=1)
+def load_boards(path: str | None = None) -> dict[str, list[str]]:
+    """Board tokens per adapter, from ``data/boards.yaml``.
+
+    Duplicates are dropped and order is preserved, so the file stays readable
+    when someone appends to it by hand.
+    """
+    source = pathlib.Path(path) if path else BOARDS_PATH
+    if not source.exists():
+        return {}
+    data = yaml.safe_load(source.read_text(encoding="utf-8")) or {}
+    if not isinstance(data, dict):
+        raise ValueError(f"{source}: expected a mapping of adapter -> list of tokens")
+
+    boards: dict[str, list[str]] = {}
+    for adapter, tokens in data.items():
+        if tokens is None:
+            boards[str(adapter)] = []
+            continue
+        if not isinstance(tokens, list):
+            raise ValueError(f"{source}: '{adapter}' must be a list of tokens")
+        seen: set[str] = set()
+        ordered: list[str] = []
+        for token in tokens:
+            if not isinstance(token, str):
+                raise ValueError(f"{source}: '{adapter}' contains a non-string token {token!r}")
+            cleaned = token.strip()
+            if cleaned and cleaned not in seen:
+                seen.add(cleaned)
+                ordered.append(cleaned)
+        boards[str(adapter)] = ordered
+    return boards
+
+
+def targets_for(adapter_name: str, path: str | None = None) -> list[str]:
+    return load_boards(path).get(adapter_name, [])
