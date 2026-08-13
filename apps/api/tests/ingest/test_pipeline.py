@@ -391,3 +391,66 @@ async def test_a_second_crawl_with_a_warm_cache_creates_nothing(
     assert second.jobs_new == 0
     assert second.jobs_expired == 0
     assert await count(session, Job) == total
+
+
+async def test_a_us_remote_role_is_not_kept_for_an_india_company(
+    session: AsyncSession,
+) -> None:
+    """Regression: "the company also hires in India" was too weak on its own.
+
+    A US firm with a Bengaluru office lists "Remote - California", and those
+    were landing on Indian company pages as if an Indian candidate could take
+    them. A remote posting that names an unresolvable place is naming somewhere
+    that is not here.
+    """
+    jobs = [
+        make_job(title="Backend Engineer", apply_url="https://x.example/1"),
+        make_job(
+            title="Sales Engineer, SLED",
+            apply_url="https://x.example/2",
+            locations=[RawLocation(raw="Remote - California", city="California", is_remote=True)],
+            work_mode=WorkMode.REMOTE,
+        ),
+    ]
+    outcome = await run(session, StubAdapter(jobs))
+
+    titles = (await session.execute(sa.select(Job.title))).scalars().all()
+    assert titles == ["Backend Engineer"]
+    assert outcome.jobs_skipped == 1
+
+
+async def test_an_unqualified_remote_role_is_kept_for_an_india_company(
+    session: AsyncSession,
+) -> None:
+    """A bare "Remote" on a company that hires here is ours to show."""
+    jobs = [
+        make_job(title="Backend Engineer", apply_url="https://x.example/1"),
+        make_job(
+            title="Staff Designer",
+            apply_url="https://x.example/2",
+            locations=[RawLocation(raw="Remote", is_remote=True)],
+            work_mode=WorkMode.REMOTE,
+        ),
+    ]
+    await run(session, StubAdapter(jobs))
+    titles = set((await session.execute(sa.select(Job.title))).scalars().all())
+    assert titles == {"Backend Engineer", "Staff Designer"}
+
+
+async def test_a_remote_role_naming_a_foreign_country_is_dropped(
+    session: AsyncSession,
+) -> None:
+    """Greenhouse writes "Remote - USA" and "Remote - Germany". The country is
+    right there in the string, so there is no need to guess from the title."""
+    jobs = [
+        make_job(title="Backend Engineer", apply_url="https://x.example/1"),
+        make_job(
+            title="Principal Sales Engineer",
+            apply_url="https://x.example/2",
+            locations=[RawLocation(raw="Remote - USA", country="US", is_remote=True)],
+            work_mode=WorkMode.REMOTE,
+        ),
+    ]
+    await run(session, StubAdapter(jobs))
+    titles = (await session.execute(sa.select(Job.title))).scalars().all()
+    assert titles == ["Backend Engineer"]

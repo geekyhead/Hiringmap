@@ -179,6 +179,30 @@ class Gazetteer:
                 best_length = len(alias)
         return best
 
+    def search(self, needle: str) -> tuple[list[City], list[Locality]]:
+        """Cities and localities matching a partial query, aliases included.
+
+        Alias matching is the point: the search box has to find Bengaluru when
+        someone types "bangalore", which is the spelling most people still use.
+        """
+        needle = normalize(needle)
+        if not needle:
+            return [], []
+
+        cities: dict[str, City] = {}
+        for alias, city in self._city_by_alias.items():
+            if alias.startswith(needle) or needle in alias:
+                cities.setdefault(city.name, city)
+
+        localities: dict[tuple[str, str], Locality] = {}
+        for alias, candidates in self._locality_by_alias.items():
+            if not (alias.startswith(needle) or needle in alias):
+                continue
+            for candidate in candidates:
+                localities.setdefault((candidate.city, candidate.name), candidate)
+
+        return list(cities.values()), list(localities.values())
+
     def normalize_city(self, name: str | None) -> str | None:
         """Canonical spelling for a city, or the input tidied up if unknown."""
         found = self.find_city(name)

@@ -14,9 +14,17 @@ from __future__ import annotations
 import hashlib
 import math
 
-#: Roughly the radius of a city-centre office cluster. Big enough to separate
-#: pins at zoom 12, small enough to stay honest about the location.
-DEFAULT_JITTER_METERS = 300.0
+#: Spread for city-confidence pins.
+#:
+#: The brief said ~300m. That turned out to be unusable: at zoom 12 one pixel
+#: is about 37m, so 300m is an eight-pixel disc and the 29 companies that only
+#: resolved to "Bengaluru" rendered as a single unclickable blob.
+#:
+#: 2.5km is about the span of an actual tech corridor, and these pins are
+#: already badged "approximate" in the UI, so the wider scatter claims no
+#: precision the data does not have -- it just makes each one reachable.
+#: Shrink this once the JSON-LD or a street-level geocoder raises confidence.
+DEFAULT_JITTER_METERS = 2500.0
 
 _EARTH_RADIUS_METERS = 6_371_000.0
 

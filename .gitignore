@@ -32,3 +32,6 @@ pgdata/
 coverage.xml
 .coverage
 htmlcov/
+
+# Copied from node_modules by scripts/copy-maplibre-worker.mjs
+apps/web/public/maplibre/

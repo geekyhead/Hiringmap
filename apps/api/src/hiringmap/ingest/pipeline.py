@@ -231,9 +231,31 @@ class IngestPipeline:
 
         # No physical pin. Remote roles are kept without one; anything else is
         # a job we cannot place on a map, which is the entire product.
-        if raw.is_remote and (has_india_presence or self._mentions_india(raw)):
+        if raw.is_remote and self._is_indian_remote(raw, has_india_presence):
             return [(None, WorkMode.REMOTE)]
         return []
+
+    def _is_indian_remote(self, raw: RawJob, has_india_presence: bool) -> bool:
+        """Whether a remote posting is one an Indian candidate can take.
+
+        "The company also hires in India" is too weak on its own: a US firm
+        with a Bengaluru office lists "Remote - California" and "Enterprise,
+        West", and those were landing on Indian company pages. A posting that
+        names a place we could not resolve is naming somewhere that is not
+        here, so it only survives if it names India or names nowhere at all.
+        """
+        # The country is usually right there in the string -- Greenhouse writes
+        # "Remote - USA" and "Remote - Germany" -- so believe it before
+        # falling back to anything softer.
+        if any(
+            location.country is not None and location.country != INDIA for location in raw.locations
+        ):
+            return False
+        if self._mentions_india(raw):
+            return True
+        if not has_india_presence:
+            return False
+        return all(location.city is None for location in raw.locations)
 
     @staticmethod
     def _mentions_india(raw: RawJob) -> bool:

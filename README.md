@@ -3,18 +3,20 @@
 Map-first job discovery for India. Open a map, zoom into an area, see which
 companies are hiring there, click through to apply at the source.
 
-**Status: Phase 0 complete — scaffold only.** There is no ingestion and no map
-yet. What exists is the monorepo, the database schema, the local stack, CI, and
-a seed dataset.
+**Status: Phases 0–2 complete.** Real jobs are ingested from public ATS board
+APIs, and the map renders them: state and city rollups when zoomed out,
+individual company pins when zoomed in, a drawer with roles grouped by domain,
+and an apply redirect that logs the click and sends you to the source.
 
 ## Quick start
 
 ```bash
-make bootstrap
+make bootstrap        # containers, dependencies, migrations, seed
+make ingest-all       # crawl the real boards (about 90 seconds)
+make ingest-stats     # what landed
 ```
 
-That starts Postgres+PostGIS and Redis, installs both toolchains, migrates, and
-seeds. Then, in two terminals:
+Then, in two terminals:
 
 ```bash
 make api
@@ -42,6 +44,11 @@ docker-compose.yml     Postgres 16 + PostGIS, Redis
 - Node 24 and pnpm 11
 
 ## Decisions worth knowing
+
+**The basemap needs a key before launch.** `pnpm dev` falls back to a keyless
+CARTO style so the map renders with no signup, and the UI says so on screen.
+Set `NEXT_PUBLIC_MAPTILER_KEY` (or a Protomaps URL) for anything public —
+CARTO's free basemaps carry their own fair-use terms.
 
 **The map is public.** No login to browse, search, or click through to a job.
 Auth gates saved jobs, alerts, and a soft daily cap. Requiring login to see the
@@ -90,7 +97,7 @@ machine. Same tag in `docker-compose.yml` and CI.
 | Phase | Scope | State |
 | --- | --- | --- |
 | 0 | Monorepo, schema, local stack, CI, seed | done |
-| 1 | Ingestion: adapters, crawl client, geocoder, classifier, dedup | next |
-| 2 | Map pins API, map page, drawer, apply redirect, auth | |
+| 1 | Ingestion: adapters, crawl client, geocoder, classifier, dedup | done |
+| 2 | Map pins API, map page, drawer, apply redirect, auth | done |
 | 3 | JSON-LD careers adapter, Adzuna, filters, search, remote tab | |
 | 4 | SEO pages, saved jobs, alerts, crawl-health dashboard | |

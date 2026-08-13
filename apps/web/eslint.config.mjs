@@ -4,7 +4,8 @@ import nextTypescript from "eslint-config-next/typescript";
 
 const config = [
   {
-    ignores: [".next/**", "node_modules/**", "next-env.d.ts"],
+    // public/maplibre is a verbatim copy of a built library.
+    ignores: [".next/**", "node_modules/**", "next-env.d.ts", "public/maplibre/**"],
   },
   ...nextCoreWebVitals,
   ...nextTypescript,

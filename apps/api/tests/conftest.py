@@ -118,11 +118,24 @@ async def session(connection: AsyncConnection) -> AsyncIterator[AsyncSession]:
         yield sess
 
 
+#: Redis database reserved for tests. The map caches responses by bbox and
+#: filters, so without isolation one test's pins are served to the next -- and
+#: flushing db 0 would wipe the developer's own cache.
+TEST_REDIS_DB = 15
+
+
 @pytest.fixture
 async def client(connection: AsyncConnection) -> AsyncIterator[AsyncClient]:
     """An HTTP client against the app, wired to the test transaction."""
-    from hiringmap.db import create_redis
+    from redis.asyncio import Redis
+
     from hiringmap.main import create_app
+
+    settings = get_settings()
+    redis = Redis.from_url(
+        settings.redis_url.rsplit("/", 1)[0] + f"/{TEST_REDIS_DB}", decode_responses=True
+    )
+    await redis.flushdb()
 
     app = create_app()
     app.state.engine = connection.engine
@@ -131,9 +144,9 @@ async def client(connection: AsyncConnection) -> AsyncIterator[AsyncClient]:
         expire_on_commit=False,
         join_transaction_mode="create_savepoint",
     )
-    app.state.redis = create_redis()
+    app.state.redis = redis
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as http_client:
         yield http_client
-    await app.state.redis.aclose()
+    await redis.aclose()
