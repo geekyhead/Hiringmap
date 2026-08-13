@@ -177,8 +177,17 @@ def test_title_is_checked_before_description() -> None:
 # ------------------------------------------------------------------ registry
 
 
-def test_every_tier_one_adapter_is_registered() -> None:
-    assert set(ADAPTERS) == {"greenhouse", "lever", "ashby"}
+def test_every_built_adapter_is_registered() -> None:
+    assert set(ADAPTERS) == {"greenhouse", "lever", "ashby", "jsonld_careers"}
+
+
+def test_only_multi_host_adapters_run_concurrently() -> None:
+    """Concurrency across targets that share one API host buys nothing -- the
+    rate limiter serializes per host either way. It only helps when each target
+    is its own site, which is the JSON-LD case."""
+    assert ADAPTERS["jsonld_careers"].concurrency > 1
+    for name in ("greenhouse", "lever", "ashby"):
+        assert ADAPTERS[name].concurrency == 1
 
 
 def test_tier_four_sources_explain_themselves() -> None:

@@ -17,6 +17,7 @@ from hiringmap.config import Settings, get_settings
 from hiringmap.enums import SOURCE_PRIORITY, JobSource
 from hiringmap.ingest.adapters.ashby import AshbyAdapter
 from hiringmap.ingest.adapters.greenhouse import GreenhouseAdapter
+from hiringmap.ingest.adapters.jsonld_careers import JsonLdCareersAdapter
 from hiringmap.ingest.adapters.lever import LeverAdapter
 from hiringmap.ingest.client import CrawlClient
 from hiringmap.ingest.protocol import SourceAdapter
@@ -33,6 +34,10 @@ class AdapterSpec:
     factory: AdapterFactory
     #: Reads the feature flag off Settings.
     is_enabled: Callable[[Settings], bool]
+    #: How many targets to crawl at once. Safe to raise only when targets sit
+    #: on different hosts: the rate limiter serializes per host, so concurrency
+    #: across one shared API host buys nothing and just queues.
+    concurrency: int = 1
 
     @property
     def priority(self) -> int:
@@ -57,6 +62,14 @@ ADAPTERS: dict[str, AdapterSpec] = {
         source=JobSource.ASHBY,
         factory=AshbyAdapter,
         is_enabled=lambda s: s.adapter_ashby_enabled,
+    ),
+    "jsonld_careers": AdapterSpec(
+        name="jsonld_careers",
+        source=JobSource.JSONLD_CAREERS,
+        factory=JsonLdCareersAdapter,
+        is_enabled=lambda s: s.adapter_jsonld_careers_enabled,
+        # One company per host, so these genuinely parallelise.
+        concurrency=8,
     ),
 }
 

@@ -59,3 +59,21 @@ ashby:
   - sarvam
   - snowflake
   - temporal
+
+# Empty, and that is a measured result rather than an oversight.
+#
+# All 159 domains in careers_candidates.txt were probed on 2026-08-13. Every
+# one returned zero schema.org JobPosting markup. A direct check of 20 of them
+# found 4 publishing some ld+json (Organization, WebSite) and none publishing
+# JobPosting.
+#
+# Indian careers pages are overwhelmingly JS-rendered React shells that either
+# delegate to a hosted ATS or fetch openings from a private API after load.
+# The brief's premise -- that careers pages embed JobPosting to reach Google
+# for Jobs -- holds far less here than in US/EU markets, where Naukri rather
+# than Google is the organic-reach channel.
+#
+# The adapter stays: it is correct, tested against real schema.org shapes, and
+# costs nothing while this list is empty. Add a domain the moment one publishes
+# the markup, and re-probe periodically -- this will change.
+jsonld_careers: []

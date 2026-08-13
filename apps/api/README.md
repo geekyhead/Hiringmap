@@ -92,19 +92,48 @@ Engineer" must be `sales`, so the ambiguous compounds sit in a block at the
 top. `python -m hiringmap.ingest run` prints the titles nothing matched;
 promote the frequent ones.
 
-## Board discovery
+## The sources
 
-Knowing which boards to crawl is the hard part; the adapters are easy.
+**Tier 1 — public ATS board APIs.** Greenhouse, Lever, Ashby. Documented,
+keyless, one request per board. Target is a board token.
+
+**Tier 2 — `jsonld_careers`.** schema.org `JobPosting` markup on a company's own
+careers pages, found through `robots.txt` sitemap directives, then common
+sitemap paths, then common careers paths. Target is a bare domain.
+
+Bounded on purpose: at most 40 job pages per company, abandoned after 8
+consecutive pages with no markup or 3 fetch failures. Its targets are separate
+hosts, so it runs 8 at a time (`AdapterSpec.concurrency`) — raising that for a
+Tier 1 adapter would do nothing, since the rate limiter serializes per host.
+
+**Its target list is currently empty, and that is a finding, not an omission.**
+All 159 candidate domains were probed on 2026-08-13 and every one returned zero
+`JobPosting` markup. A direct check of 20 found 4 publishing some `ld+json`
+(Organization, WebSite) and none publishing `JobPosting`. Indian careers pages
+are overwhelmingly React shells that fetch openings from a private API after
+load, or hand off to a hosted ATS. The brief assumed careers pages embed this
+markup to reach Google for Jobs; in India, Naukri is the organic-reach channel,
+so the incentive is not there. The adapter is kept because it is correct and
+costs nothing while the list is empty — re-probe periodically, because this
+will change.
+
+**Tier 3 — licensed aggregators.** Not built. Flags and keys exist in config.
+
+**Tier 4 — not built.** Documented stubs. See `adapters/naukri_partner.py`.
+
+## Target discovery
+
+Knowing what to crawl is the hard part; the adapters are easy.
 
 ```bash
-python -m hiringmap.ingest probe --adapter greenhouse \
-    --tokens src/hiringmap/ingest/data/board_candidates.txt \
-    --out /tmp/valid.txt
+make probe a=greenhouse       # board tokens, from board_candidates.txt
+make probe a=jsonld_careers   # company domains, from careers_candidates.txt
 ```
 
-One request per token against the same public endpoint the adapter uses, at the
+One pass per candidate against the same code path the adapter uses, at the
 normal rate limit. Keeps whatever answers with India jobs. Survivors go into
-`ingest/data/boards.yaml`.
+`ingest/data/boards.yaml`. Add candidates freely — one that does not exist costs
+a single 404, while a company nobody tried stays invisible.
 
 ## Geocoding, and the one place the brief did not survive contact
 

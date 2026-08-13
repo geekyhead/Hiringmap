@@ -66,7 +66,7 @@ async def probe_tokens(
     spec: AdapterSpec,
     tokens: list[str],
     *,
-    concurrency: int = 4,
+    concurrency: int | None = None,
 ) -> list[ProbeResult]:
     """Probe many tokens.
 
@@ -75,7 +75,7 @@ async def probe_tokens(
     are queued. The concurrency just keeps the pipe full while one request
     waits.
     """
-    semaphore = asyncio.Semaphore(concurrency)
+    semaphore = asyncio.Semaphore(concurrency or max(4, spec.concurrency))
 
     async def guarded(token: str) -> ProbeResult:
         async with semaphore:

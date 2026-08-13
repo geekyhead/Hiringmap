@@ -30,6 +30,9 @@ class RobotsRules:
     parser: RobotFileParser | None
     fetched_at: float
     crawl_delay: float | None
+    #: `Sitemap:` directives. How a site tells us which pages exist, which is
+    #: the polite alternative to guessing URLs.
+    sitemaps: tuple[str, ...]
     #: True when robots.txt was missing, errored, or timed out. Everything is
     #: permitted, but we log it so a systematic failure is visible.
     assumed_allow: bool
@@ -87,21 +90,22 @@ class RobotsCache:
             )
         except httpx.HTTPError as exc:
             log.info("robots.unreachable", origin=origin, error=str(exc))
-            return RobotsRules(None, now, None, assumed_allow=True)
+            return RobotsRules(None, now, None, (), assumed_allow=True)
 
         # 4xx means no robots.txt, which means no restrictions. 5xx is the
         # server having a bad day; RFC 9309 says treat it as disallow-all, but
         # in practice that silently halts ingestion, so we allow and log.
         if response.status_code >= 400:
             log.info("robots.absent", origin=origin, status=response.status_code)
-            return RobotsRules(None, now, None, assumed_allow=True)
+            return RobotsRules(None, now, None, (), assumed_allow=True)
 
         parser = RobotFileParser()
         parser.parse(response.text.splitlines())
         delay = parser.crawl_delay(self._user_agent)
         crawl_delay = float(delay) if delay is not None else None
-        log.debug("robots.loaded", origin=origin, crawl_delay=crawl_delay)
-        return RobotsRules(parser, now, crawl_delay, assumed_allow=False)
+        sitemaps = tuple(parser.site_maps() or ())
+        log.debug("robots.loaded", origin=origin, crawl_delay=crawl_delay, sitemaps=len(sitemaps))
+        return RobotsRules(parser, now, crawl_delay, sitemaps, assumed_allow=False)
 
     def forget(self, url: str) -> None:
         self._entries.pop(origin_of(url), None)

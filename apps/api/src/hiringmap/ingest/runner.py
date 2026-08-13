@@ -7,6 +7,7 @@ can say "Greenhouse/razorpay last succeeded at 04:12 with 38 jobs" rather than
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import time
 from dataclasses import dataclass
@@ -128,10 +129,11 @@ async def run_adapter(
     classifier_stats: dict[str, object] = {}
     geocoder_stats: dict[str, int] = {}
     unresolved: dict[str, int] = {}
+    semaphore = asyncio.Semaphore(max(1, spec.concurrency))
+    lock = asyncio.Lock()
 
-    for target in board_tokens:
-        report.targets_attempted += 1
-        async with session_factory() as session:
+    async def crawl(target: str) -> None:
+        async with semaphore, session_factory() as session:
             geocoder = Geocoder(session, providers=build_providers(client, settings))
             classifier = Classifier(session)
             try:
@@ -146,25 +148,29 @@ async def run_adapter(
                 )
             except Exception as exc:
                 await session.rollback()
-                report.targets_failed += 1
-                report.outcome.record_error("run", str(exc), target=target)
+                async with lock:
+                    report.targets_failed += 1
+                    report.outcome.record_error("run", str(exc), target=target)  # type: ignore[union-attr]
                 log.warning(
                     "ingest.target_crashed", adapter=spec.name, target=target, error=str(exc)
                 )
-                continue
+                return
 
-            report.outcome.merge(outcome)
-            if outcome.errors:
-                report.targets_failed += 1
-            else:
-                report.targets_succeeded += 1
+            async with lock:
+                report.outcome.merge(outcome)  # type: ignore[union-attr]
+                if outcome.errors:
+                    report.targets_failed += 1
+                else:
+                    report.targets_succeeded += 1
+                for key, value in classifier.stats.items():
+                    classifier_stats[key] = int(classifier_stats.get(key, 0)) + value  # type: ignore[call-overload]
+                for key, count in geocoder.stats.items():
+                    geocoder_stats[key] = geocoder_stats.get(key, 0) + count
+                for query, seen in geocoder.unresolved.items():
+                    unresolved[query] = unresolved.get(query, 0) + seen
 
-            for key, value in classifier.stats.items():
-                classifier_stats[key] = int(classifier_stats.get(key, 0)) + value  # type: ignore[call-overload]
-            for key, value in geocoder.stats.items():
-                geocoder_stats[key] = geocoder_stats.get(key, 0) + value
-            for query, count in geocoder.unresolved.items():
-                unresolved[query] = unresolved.get(query, 0) + count
+    report.targets_attempted = len(board_tokens)
+    await asyncio.gather(*(crawl(target) for target in board_tokens))
 
     report.duration_seconds = round(time.monotonic() - started, 2)
     report.classifier = classifier_stats

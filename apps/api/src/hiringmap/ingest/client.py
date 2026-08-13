@@ -25,7 +25,7 @@ import httpx
 
 from hiringmap.config import Settings, get_settings
 from hiringmap.ingest.ratelimit import HostRateLimiter
-from hiringmap.ingest.robots import RobotsCache, host_of
+from hiringmap.ingest.robots import RobotsCache, RobotsRules, host_of
 from hiringmap.logging import get_logger
 
 log = get_logger(__name__)
@@ -220,6 +220,25 @@ class CrawlClient:
             return response.json()
         except ValueError as exc:
             raise CrawlError(f"invalid JSON from {url}: {exc}") from exc
+
+    async def get_bytes(
+        self,
+        url: str,
+        *,
+        params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> bytes:
+        """Raw body. Sitemaps are frequently served gzipped as .xml.gz, which
+        needs the bytes rather than a decoded string."""
+        response = await self.request("GET", url, params=params, headers=headers)
+        return response.content
+
+    async def robots_rules(self, url: str) -> RobotsRules | None:
+        """The cached robots.txt for a URL's origin, for callers that want the
+        Sitemap directives. Returns None when robots checking is switched off."""
+        if not self._settings.crawl_respect_robots:
+            return None
+        return await self._robots.rules_for(url)
 
     async def get_text(
         self,
