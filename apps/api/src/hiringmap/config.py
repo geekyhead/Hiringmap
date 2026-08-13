@@ -1,0 +1,114 @@
+"""Application settings. Environment only -- nothing is read from a file at
+runtime except the ``.env`` convenience load for local development."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(".env", "../../.env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    # --- Core ---------------------------------------------------------------
+    environment: Literal["local", "ci", "staging", "production"] = "local"
+    log_level: Literal["debug", "info", "warning", "error"] = "info"
+    log_format: Literal["console", "json"] = "console"
+
+    database_url: str = "postgresql+asyncpg://hiringmap:hiringmap@localhost:55432/hiringmap"
+    redis_url: str = "redis://localhost:56379/0"
+    cors_origins: str = "http://localhost:3000"
+
+    # --- Crawl client (Phase 1) ---------------------------------------------
+    crawl_user_agent: str = "HiringMapBot/0.1"
+    crawl_contact_url: str = "https://hiringmap.example/bot"
+    crawl_default_rate_limit_per_sec: float = 1.0
+    crawl_timeout_seconds: int = 20
+    crawl_max_retries: int = 3
+    crawl_respect_robots: bool = True
+
+    # --- Geocoding (Phase 1) ------------------------------------------------
+    nominatim_base_url: str = "https://nominatim.openstreetmap.org"
+    nominatim_rate_limit_per_sec: float = 1.0
+    geocode_fallback_provider: str = ""
+    geocode_fallback_api_key: str = ""
+
+    # --- Classification (Phase 1) -------------------------------------------
+    classifier_llm_enabled: bool = False
+    anthropic_api_key: str = ""
+    classifier_llm_model: str = "claude-haiku-4-5-20251001"
+
+    # --- Adapter flags ------------------------------------------------------
+    adapter_greenhouse_enabled: bool = True
+    adapter_lever_enabled: bool = True
+    adapter_ashby_enabled: bool = True
+    adapter_jsonld_careers_enabled: bool = True
+    adapter_adzuna_enabled: bool = False
+    adzuna_app_id: str = ""
+    adzuna_app_key: str = ""
+    adapter_jooble_enabled: bool = False
+    jooble_api_key: str = ""
+    adapter_careerjet_enabled: bool = False
+    careerjet_affiliate_id: str = ""
+
+    # --- Freshness ----------------------------------------------------------
+    job_hard_ttl_days: int = 45
+    job_default_max_age_days: int = 30
+    job_missed_runs_before_expiry: int = 2
+    dead_link_strikes: int = 3
+
+    # --- Auth (Phase 2) -----------------------------------------------------
+    supabase_url: str = ""
+    supabase_anon_key: str = ""
+    supabase_jwt_secret: str = ""
+    supabase_service_role_key: str = ""
+
+    # --- Storage (Phase 2) --------------------------------------------------
+    s3_endpoint_url: str = ""
+    s3_bucket: str = "hiringmap-logos"
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
+    s3_public_base_url: str = ""
+    logo_dev_api_key: str = ""
+
+    # --- Rate limiting (Phase 2) --------------------------------------------
+    rate_limit_anon: str = "60/minute"
+    rate_limit_authenticated: str = "300/minute"
+
+    # Overridden by tests so a run can never touch the dev database.
+    test_database_url: str = Field(
+        default="postgresql+asyncpg://hiringmap:hiringmap@localhost:55432/hiringmap_test"
+    )
+
+    @field_validator("database_url", "test_database_url")
+    @classmethod
+    def _require_async_driver(cls, value: str) -> str:
+        if not value.startswith("postgresql+asyncpg://"):
+            raise ValueError(
+                "database_url must use the asyncpg driver "
+                "(postgresql+asyncpg://...); the app and Alembic both run async"
+            )
+        return value
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Cached accessor. Call ``get_settings.cache_clear()`` in tests that need
+    to re-read the environment."""
+    return Settings()

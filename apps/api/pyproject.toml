@@ -1,0 +1,89 @@
+[project]
+name = "hiringmap-api"
+version = "0.1.0"
+description = "HiringMap backend: ingestion pipeline and public API"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.118",
+    "uvicorn[standard]>=0.38",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30",
+    "geoalchemy2>=0.16",
+    "alembic>=1.14",
+    "pydantic>=2.10",
+    "pydantic-settings>=2.7",
+    "structlog>=24.4",
+    "redis>=5.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.25",
+    "httpx>=0.28",
+    "mypy>=1.14",
+    "ruff>=0.9",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/hiringmap"]
+
+[tool.uv]
+default-groups = []
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "W",  # pycodestyle, pyflakes
+    "I",            # isort
+    "N",            # pep8-naming
+    "UP",           # pyupgrade
+    "B",            # bugbear
+    "C4",           # comprehensions
+    "SIM",          # simplify
+    "RUF",
+]
+ignore = [
+    "B008",  # FastAPI's Depends() in defaults is the documented idiom
+]
+# TC001/TC002/TC003 (move imports into a type-checking block) are deliberately
+# not enabled. FastAPI, Pydantic and SQLAlchemy all evaluate annotations at
+# runtime; following that rule already cost us one silent bug where a resolved
+# `Request` annotation turned into a query parameter and every readiness check
+# returned 422.
+
+[tool.ruff.lint.per-file-ignores]
+# Migrations and the seed fixture table are data, not prose. Wrapping them at
+# 100 columns hurts more than it helps.
+"alembic/versions/*" = ["E501"]
+"src/hiringmap/scripts/seed.py" = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src", "tests", "alembic/env.py"]
+plugins = ["pydantic.mypy"]
+# Migrations are generated code with a fixed shape; strict typing them buys
+# nothing and fights the template.
+exclude = ["alembic/versions/"]
+
+[[tool.mypy.overrides]]
+module = ["geoalchemy2.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+# Fixtures and tests must share one loop, or asyncpg connections created in a
+# session-scoped fixture blow up when a function-scoped test touches them.
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+filterwarnings = ["error"]

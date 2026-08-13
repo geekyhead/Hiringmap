@@ -1,0 +1,49 @@
+name: hiringmap
+
+# Phase 0 runs infrastructure only. The API and worker run on the host against
+# these, which keeps the edit/test loop fast. They move into compose when
+# there is something worth deploying.
+
+services:
+  db:
+    # imresamu/* rather than postgis/postgis because the official image
+    # publishes amd64 only -- it will not run on an Apple Silicon dev box.
+    # This is the same build, cross-published for arm64, by one of the PostGIS
+    # docker maintainers. CI uses the identical tag so there is no drift.
+    image: imresamu/postgis:16-3.5
+    environment:
+      POSTGRES_USER: hiringmap
+      POSTGRES_PASSWORD: hiringmap
+      POSTGRES_DB: hiringmap
+      # Deterministic collation so ORDER BY and trigram results do not drift
+      # between a Mac dev box and Linux CI.
+      POSTGRES_INITDB_ARGS: "--locale=C.UTF-8 --encoding=UTF8"
+    ports:
+      - "55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hiringmap -d hiringmap"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - max_connections=100
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "56379:6379"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

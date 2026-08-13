@@ -1,0 +1,9 @@
+packages:
+  - "apps/web"
+  - "packages/*"
+# unrs-resolver is the native path resolver behind
+# eslint-import-resolver-typescript, itself a dependency of eslint-config-next.
+# Its install script selects the right prebuilt binary; without it, lint cannot
+# resolve TypeScript imports.
+allowBuilds:
+  unrs-resolver: true
