@@ -28,13 +28,15 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 from collections.abc import AsyncIterator
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from urllib.parse import urlsplit
 
 from hiringmap.config import Settings, get_settings
 from hiringmap.enums import EmploymentType, JobSource, SalaryPeriod, WorkMode
-from hiringmap.ingest.client import CrawlClient, CrawlError
+from hiringmap.ingest.client import CrawlClient, CrawlError, QuotaExhaustedError
 from hiringmap.ingest.locations import parse_location_string
 from hiringmap.ingest.types import RawCompany, RawJob, RawLocation, RawSalary
 from hiringmap.logging import get_logger
@@ -47,6 +49,10 @@ RESULTS_PER_PAGE = 10
 #: Assembling 200 results server-side takes 30-90 seconds, well past the
 #: default crawl timeout. Slow is not the same as broken.
 REQUEST_TIMEOUT_SECONDS = 120.0
+
+#: The plan's call allowance is gone. Arrives as a 429 inside a successful
+#: JSON-RPC result, so it has to be recognised from the text.
+_QUOTA_EXHAUSTED = re.compile(r"No more API calls left|429", re.IGNORECASE)
 
 _EMPLOYMENT_TYPES: dict[str, EmploymentType] = {
     "FULLTIME": EmploymentType.FULL_TIME,
@@ -84,6 +90,7 @@ class JSearchAdapter:
         self._client = client
         self._settings = settings or get_settings()
         self._country = country
+        self._banned_hosts = self._settings.banned_apply_host_set
 
     async def discover(self) -> AsyncIterator[RawJob]:
         if not self._settings.jsearch_api_key:
@@ -136,8 +143,12 @@ class JSearchAdapter:
         if not isinstance(title, str) or not isinstance(employer, str) or not employer.strip():
             return None
 
-        apply_url, is_direct = _best_apply_link(entry)
+        apply_url, is_direct = _best_apply_link(entry, self._banned_hosts)
         if apply_url is None:
+            # Either there was no link at all, or every link pointed at a site
+            # we have chosen not to send applicants to. Dropping the job is the
+            # honest outcome: a pin whose Apply button goes nowhere is worse
+            # than no pin.
             return None
 
         company = RawCompany(
@@ -197,6 +208,8 @@ def _unwrap_mcp(body: str, target: str) -> dict[str, Any]:
 
     if result.get("isError"):
         # Upstream errors arrive as a plain string, not JSON.
+        if _QUOTA_EXHAUSTED.search(text):
+            raise QuotaExhaustedError(f"jsearch: {text[:160]}")
         raise CrawlError(f"jsearch query {target!r}: {text[:200]}")
 
     try:
@@ -208,26 +221,46 @@ def _unwrap_mcp(body: str, target: str) -> dict[str, Any]:
     return payload
 
 
-def _best_apply_link(entry: dict[str, Any]) -> tuple[str | None, bool]:
+def _is_banned(url: str, banned: frozenset[str]) -> bool:
+    """True when the link points at a site we do not send applicants to.
+
+    Matched on the registrable tail so ``www.foundit.in`` and ``foundit.in``
+    are the same host, without treating ``notfoundit.in`` as a match.
+    """
+    host = urlsplit(url).hostname
+    if not host:
+        return False
+    host = host.lower()
+    return any(host == bad or host.endswith("." + bad) for bad in banned)
+
+
+def _best_apply_link(entry: dict[str, Any], banned: frozenset[str]) -> tuple[str | None, bool]:
     """Prefer an apply link that goes straight to the employer.
 
     ``apply_options`` lists every publisher carrying the job. A direct link is
     both better for the candidate and less likely to rot than a board redirect.
+
+    Banned hosts are skipped at every step rather than only at the publisher
+    level: excluding a publisher stops us taking *their* listing, but the same
+    site can reappear as one of several apply options on someone else's, and
+    picking it would break the promise just as thoroughly.
     """
     options = entry.get("apply_options")
     if isinstance(options, list):
         for option in options:
             if isinstance(option, dict) and option.get("is_direct") is True:
                 link = _text(option.get("apply_link"))
-                if link:
+                if link and not _is_banned(link, banned):
                     return link, True
         for option in options:
             if isinstance(option, dict):
                 link = _text(option.get("apply_link"))
-                if link:
+                if link and not _is_banned(link, banned):
                     return link, False
 
     fallback = _text(entry.get("job_apply_link"))
+    if fallback and _is_banned(fallback, banned):
+        return None, False
     return fallback, entry.get("job_apply_is_direct") is True
 
 

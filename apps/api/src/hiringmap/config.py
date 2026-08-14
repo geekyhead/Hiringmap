@@ -70,6 +70,21 @@ class Settings(BaseSettings):
     #: aggregator surfaces their listings; excluding them upstream keeps the
     #: "no LinkedIn/Naukri/Indeed" rule true no matter which source we add.
     jsearch_excluded_publishers: str = "LinkedIn,Indeed,Naukri,Glassdoor,Foundit,Monster,Shine"
+    #: Hosts we refuse to send an applicant to, matched against the apply link
+    #: itself. ``exclude_job_publishers`` only filters who *published* the
+    #: listing; the same excluded site can still turn up inside apply_options
+    #: and get chosen as the destination. This is the second half of the rule.
+    banned_apply_hosts: str = (
+        "linkedin.com,indeed.com,naukri.com,naukrigulf.com,glassdoor.com,glassdoor.co.in,"
+        "foundit.in,foundit.hk,foundit.sg,monster.com,shine.com,iimjobs.com"
+    )
+
+    @property
+    def banned_apply_host_set(self) -> frozenset[str]:
+        return frozenset(
+            host.strip().lower() for host in self.banned_apply_hosts.split(",") if host.strip()
+        )
+
     adapter_adzuna_enabled: bool = False
     adzuna_app_id: str = ""
     adzuna_app_key: str = ""

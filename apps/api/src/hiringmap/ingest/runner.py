@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from hiringmap.config import Settings, get_settings
 from hiringmap.enums import CrawlStatus, JobStatus
 from hiringmap.ingest.classify.classifier import Classifier
-from hiringmap.ingest.client import CrawlClient, CrawlError
+from hiringmap.ingest.client import CrawlClient, CrawlError, QuotaExhaustedError
 from hiringmap.ingest.geocode.geocoder import Geocoder, build_providers
 from hiringmap.ingest.pipeline import IngestPipeline
 from hiringmap.ingest.registry import AdapterSpec, targets_for
@@ -37,6 +37,8 @@ class RunReport:
     targets_attempted: int = 0
     targets_succeeded: int = 0
     targets_failed: int = 0
+    #: Never attempted, because a metered source ran out of quota mid-run.
+    targets_skipped: int = 0
     outcome: IngestOutcome | None = None
     duration_seconds: float = 0.0
     classifier: dict[str, object] | None = None
@@ -131,8 +133,15 @@ async def run_adapter(
     unresolved: dict[str, int] = {}
     semaphore = asyncio.Semaphore(max(1, spec.concurrency))
     lock = asyncio.Lock()
+    # Set when a metered source reports its allowance is gone. Every remaining
+    # target would fail the same way, so they are skipped rather than run.
+    out_of_quota = asyncio.Event()
 
     async def crawl(target: str) -> None:
+        if out_of_quota.is_set():
+            async with lock:
+                report.targets_skipped += 1
+            return
         async with semaphore, session_factory() as session:
             geocoder = Geocoder(session, providers=build_providers(client, settings))
             classifier = Classifier(session)
@@ -146,6 +155,14 @@ async def run_adapter(
                     geocoder=geocoder,
                     classifier=classifier,
                 )
+            except QuotaExhaustedError as exc:
+                await session.rollback()
+                out_of_quota.set()
+                async with lock:
+                    report.targets_failed += 1
+                    report.outcome.record_error("quota", str(exc), target=target)  # type: ignore[union-attr]
+                log.warning("ingest.quota_exhausted", adapter=spec.name, error=str(exc))
+                return
             except Exception as exc:
                 await session.rollback()
                 async with lock:

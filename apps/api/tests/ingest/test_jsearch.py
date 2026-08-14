@@ -206,3 +206,62 @@ def test_licensed_api_origins_are_narrow() -> None:
 
     with_key = Settings(jsearch_api_key="k", jsearch_endpoint=ENDPOINT)
     assert with_key.licensed_api_origins == frozenset({"https://prod.api.market"})
+
+
+def test_quota_exhaustion_is_its_own_error() -> None:
+    """The plan running out arrives as a 429 inside a *successful* JSON-RPC
+    result. It has to be distinguishable from a normal failure, because every
+    remaining query would fail the same way."""
+    from hiringmap.ingest.client import QuotaExhaustedError
+
+    body = (
+        'event: message\ndata: {"result":{"content":[{"type":"text",'
+        '"text":"Error 429: {\\"message\\":\\"No more API calls left.\\"}"}],'
+        '"isError":true},"jsonrpc":"2.0","id":1}\n\n'
+    )
+    with pytest.raises(QuotaExhaustedError):
+        _unwrap_mcp(body, "q")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.foundit.in/job/123",
+        "https://foundit.in/job/123",
+        "https://in.linkedin.com/jobs/view/9",
+        "https://www.naukri.com/job-listings-x",
+    ],
+)
+def test_banned_hosts_are_never_the_apply_destination(url: str) -> None:
+    """exclude_job_publishers stops us taking *their* listing. It does not stop
+    the same site appearing inside someone else's apply_options, and picking it
+    there would break the promise just as thoroughly."""
+    from hiringmap.ingest.adapters.jsearch import _best_apply_link
+
+    banned = Settings().banned_apply_host_set
+    entry = {
+        "apply_options": [{"apply_link": url, "is_direct": True}],
+        "job_apply_link": url,
+    }
+    assert _best_apply_link(entry, banned) == (None, False)
+
+
+def test_a_clean_link_still_wins_over_a_banned_direct_one() -> None:
+    from hiringmap.ingest.adapters.jsearch import _best_apply_link
+
+    banned = Settings().banned_apply_host_set
+    entry = {
+        "apply_options": [
+            {"apply_link": "https://www.foundit.in/job/1", "is_direct": True},
+            {"apply_link": "https://careers.acme.com/1", "is_direct": False},
+        ]
+    }
+    assert _best_apply_link(entry, banned) == ("https://careers.acme.com/1", False)
+
+
+def test_a_lookalike_host_is_not_banned() -> None:
+    from hiringmap.ingest.adapters.jsearch import _best_apply_link
+
+    banned = Settings().banned_apply_host_set
+    entry = {"apply_options": [{"apply_link": "https://notfoundit.in/job/1", "is_direct": True}]}
+    assert _best_apply_link(entry, banned) == ("https://notfoundit.in/job/1", True)

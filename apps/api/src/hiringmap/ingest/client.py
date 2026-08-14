@@ -37,6 +37,16 @@ RETRYABLE_STATUSES = frozenset({408, 425, 429, 500, 502, 503, 504})
 MAX_RETRY_AFTER_SECONDS = 120.0
 
 
+class QuotaExhaustedError(Exception):
+    """A metered source has no calls left on the plan.
+
+    Distinct from CrawlError because retrying is pointless and so is every
+    remaining target: the allowance is gone until the plan resets. The runner
+    abandons the rest of the run rather than grinding through queries that
+    cannot succeed.
+    """
+
+
 class CrawlError(Exception):
     """Base for every failure the crawl client raises."""
 

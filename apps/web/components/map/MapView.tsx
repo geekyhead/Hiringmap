@@ -216,7 +216,17 @@ export function MapView({
       });
     }
 
+    // MapLibre only listens for `window` resize, so the canvas keeps whatever
+    // size the container had at mount. Anything that resizes the container
+    // without resizing the window -- a drawer opening, a layout settling after
+    // hydration -- leaves the map drawn into a stale box with dead space beside
+    // it, and hit testing lands in the wrong place because the canvas and the
+    // element disagree about where things are.
+    const resizeObserver = new ResizeObserver(() => instance.resize());
+    resizeObserver.observe(container.current);
+
     return () => {
+      resizeObserver.disconnect();
       if (debounce.current) clearTimeout(debounce.current);
       inFlight.current?.abort();
       instance.remove();
