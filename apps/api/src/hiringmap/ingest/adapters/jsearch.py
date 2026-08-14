@@ -267,8 +267,10 @@ def _best_apply_link(entry: dict[str, Any], banned: frozenset[str]) -> tuple[str
 def _locations(entry: dict[str, Any], *, remote: bool) -> list[RawLocation]:
     """Coordinates when the source has them, which is most of the time.
 
-    This is the one source that hands us a real latitude and longitude, so
-    these pins are exact rather than a jittered city centroid.
+    They are city centroids rather than addresses -- 636 different Bengaluru
+    employers came back on the identical point -- so they are marked imprecise
+    and get scattered like any other city-level pin. Still worth taking: it
+    places a posting in the right city without a geocoder round trip.
     """
     city = _text(entry.get("job_city"))
     state = _text(entry.get("job_state"))
@@ -297,6 +299,9 @@ def _locations(entry: dict[str, Any], *, remote: bool) -> list[RawLocation]:
             country=country.upper() if country and len(country) == 2 else None,
             lat=latitude,
             lng=longitude,
+            # These are city centroids, not addresses: every Bengaluru posting
+            # comes back on the same point, whoever the employer is.
+            coordinates_are_precise=False,
             is_remote=remote,
         )
     ]

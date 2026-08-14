@@ -69,12 +69,15 @@ async def test_maps_a_posting_with_coordinates(
     assert location.country == "IN"
 
 
-async def test_source_coordinates_become_an_exact_pin(
+async def test_source_coordinates_place_the_job_without_a_geocoder_call(
     jsearch_client: CrawlClient,
     jsearch_settings: Settings,
     mock_http: respx.MockRouter,
     session: AsyncSession,
 ) -> None:
+    """The coordinates still earn their keep -- they put the posting in the
+    right city with no provider round trip -- but they are the city centroid,
+    so the pin is city-confidence rather than exact."""
     from hiringmap.ingest.geocode.geocoder import Geocoder
 
     mock_http.post(ENDPOINT).respond(200, text=sse_body())
@@ -82,7 +85,8 @@ async def test_source_coordinates_become_an_exact_pin(
 
     result = await Geocoder(session, providers=[]).geocode(jobs[0].locations[0])
     assert result is not None
-    assert result.confidence is GeocodeConfidence.EXACT
+    assert result.confidence is GeocodeConfidence.CITY
+    assert result.city == "Bengaluru"
 
 
 async def test_prefers_a_direct_apply_link(
@@ -265,3 +269,47 @@ def test_a_lookalike_host_is_not_banned() -> None:
     banned = Settings().banned_apply_host_set
     entry = {"apply_options": [{"apply_link": "https://notfoundit.in/job/1", "is_direct": True}]}
     assert _best_apply_link(entry, banned) == ("https://notfoundit.in/job/1", True)
+
+
+async def test_aggregator_coordinates_do_not_stack_every_employer_on_one_point(
+    jsearch_client: CrawlClient,
+    jsearch_settings: Settings,
+    mock_http: respx.MockRouter,
+    session: AsyncSession,
+) -> None:
+    """JSearch returns the city centroid, not an address: 636 different
+    Bengaluru employers came back on the identical coordinate. Trusting it as
+    exact skipped the scatter and made the pin unopenable at any zoom."""
+    from hiringmap.ingest.geocode.geocoder import Geocoder
+
+    mock_http.post(ENDPOINT).respond(200, text=sse_body())
+    jobs = await _collect(JSearchAdapter(jsearch_client, "q", settings=jsearch_settings))
+    location = jobs[0].locations[0]
+    assert location.has_coordinates
+    assert location.coordinates_are_precise is False
+
+    geocoder = Geocoder(session, providers=[])
+    first = await geocoder.geocode(location, jitter_key="Acme")
+    second = await geocoder.geocode(location, jitter_key="Globex")
+    assert first is not None and second is not None
+    assert first.confidence is GeocodeConfidence.CITY
+    # Same city, same source coordinate, different employers -> different pins.
+    assert (first.lat, first.lng) != (second.lat, second.lng)
+
+
+async def test_the_same_company_lands_in_the_same_place_every_run(
+    jsearch_client: CrawlClient,
+    jsearch_settings: Settings,
+    mock_http: respx.MockRouter,
+    session: AsyncSession,
+) -> None:
+    from hiringmap.ingest.geocode.geocoder import Geocoder
+
+    mock_http.post(ENDPOINT).respond(200, text=sse_body())
+    jobs = await _collect(JSearchAdapter(jsearch_client, "q", settings=jsearch_settings))
+    location = jobs[0].locations[0]
+
+    a = await Geocoder(session, providers=[]).geocode(location, jitter_key="Acme")
+    b = await Geocoder(session, providers=[]).geocode(location, jitter_key="Acme")
+    assert a is not None and b is not None
+    assert (a.lat, a.lng) == (b.lat, b.lng)

@@ -123,7 +123,7 @@ class IngestPipeline:
                     continue
                 if location.raw in resolved:
                     continue
-                result = await self._geocoder.geocode(location)
+                result = await self._geocoder.geocode(location, jitter_key=batch.company_name)
                 if result is not None:
                     resolved[location.raw] = result
 

@@ -186,32 +186,39 @@ class Geocoder:
         self.unresolved: dict[str, int] = {}
         self.stats = {"memo_hits": 0, "cache_hits": 0, "provider_hits": 0, "misses": 0}
 
-    async def geocode(self, location: RawLocation) -> GeocodeResult | None:
+    async def geocode(
+        self, location: RawLocation, *, jitter_key: str | None = None
+    ) -> GeocodeResult | None:
         if location.has_coordinates:
             # Adzuna and some JSON-LD pages hand us coordinates outright.
             assert location.lat is not None and location.lng is not None
             city = self._gazetteer.normalize_city(location.city)
-            return GeocodeResult(
+            # A source that only knows the city hands back the same centroid
+            # for every employer in it. Calling that EXACT would skip the
+            # scatter below and pile hundreds of companies onto one point.
+            precise = location.coordinates_are_precise
+            from_source = GeocodeResult(
                 lat=location.lat,
                 lng=location.lng,
-                confidence=GeocodeConfidence.EXACT,
+                confidence=GeocodeConfidence.EXACT if precise else GeocodeConfidence.CITY,
                 provider="source",
                 city=city,
                 state=location.state,
                 locality=location.locality,
                 label=_label(city, location.locality),
             )
+            return self._apply_jitter(from_source, location, jitter_key)
 
         key = cache_key(location.raw)
         if key in self._memo:
             self.stats["memo_hits"] += 1
-            return self._apply_jitter(self._memo[key], location)
+            return self._apply_jitter(self._memo[key], location, jitter_key)
 
         cached = await self._read_cache(key)
         if cached is not None:
             self.stats["cache_hits"] += 1
             self._memo[key] = cached.result
-            return self._apply_jitter(cached.result, location)
+            return self._apply_jitter(cached.result, location, jitter_key)
 
         result: GeocodeResult | None = None
         for provider in self._providers:
@@ -227,20 +234,26 @@ class Geocoder:
 
         await self._write_cache(key, location, result)
         self._memo[key] = result
-        return self._apply_jitter(result, location)
+        return self._apply_jitter(result, location, jitter_key)
 
     def _apply_jitter(
-        self, result: GeocodeResult | None, location: RawLocation
+        self,
+        result: GeocodeResult | None,
+        location: RawLocation,
+        jitter_key: str | None = None,
     ) -> GeocodeResult | None:
         """City-level hits get a stable nudge so pins do not stack.
 
-        Keyed on the raw string rather than the coordinates, so two companies
-        that resolved to the same centroid land in different places, and the
-        same company lands in the same place on every run.
+        Keyed on the company first, falling back to the raw string. The raw
+        string alone is not enough: an aggregator describes every Bengaluru
+        posting as "Bengaluru, Karnataka, India", so hundreds of employers hash
+        to one offset and land back on top of each other. What we are actually
+        scattering is companies. Same company, same spot on every run.
         """
         if result is None or result.confidence is not GeocodeConfidence.CITY:
             return result
-        lat, lng = jitter_point(result.lat, result.lng, location.raw)
+        seed = f"{jitter_key}|{location.raw}" if jitter_key else location.raw
+        lat, lng = jitter_point(result.lat, result.lng, seed)
         return GeocodeResult(
             lat=lat,
             lng=lng,

@@ -31,6 +31,13 @@ class RawLocation:
     #: Some sources (Adzuna, a few JSON-LD pages) hand us coordinates directly.
     lat: float | None = None
     lng: float | None = None
+    #: Whether the supplied coordinates actually locate the workplace.
+    #:
+    #: An aggregator that returns the *city centroid* for every posting is not
+    #: giving us an address, and taking it at face value stacks every employer
+    #: in the city on one pixel. Sources that only know the city set this False
+    #: so the pin is treated as city-level and scattered like any other.
+    coordinates_are_precise: bool = True
     is_remote: bool = False
 
     @property

@@ -21,6 +21,12 @@ import "maplibre-gl/dist/maplibre-gl.css";
 
 /** Panning fires constantly; only the pause at the end is worth a request. */
 const BBOX_DEBOUNCE_MS = 300;
+//: How deep a cluster click is allowed to drill.
+//
+// Must stay comfortably above the zoom at which the API switches from clusters
+// to individual companies. The old ceiling of 15 sat right at that boundary,
+// so a dense cluster could reach it and then refuse to open at all.
+const MAX_DRILL_ZOOM = 17;
 
 // Served from public/ by scripts/copy-maplibre-worker.mjs. Next's bundler does
 // not emit MapLibre's module worker, and without it the style never parses and
@@ -198,10 +204,16 @@ export function MapView({
         return;
       }
       // A rollup or cluster is a "zoom me in" affordance, not a destination.
+      //
+      // The ceiling has to stay above the zoom the API starts returning
+      // individual companies at, or the affordance lies: clicking a cluster
+      // that is already at the ceiling recentres by zero and nothing happens,
+      // which is exactly how a 900-job Bengaluru pin became unopenable.
       const [lng, lat] = (feature.geometry as Point).coordinates;
+      const step = kind === "state" ? 3 : 2.5;
       instance.easeTo({
         center: [lng!, lat!],
-        zoom: Math.min(instance.getZoom() + (kind === "state" ? 3 : 2.5), 15),
+        zoom: Math.min(instance.getZoom() + step, MAX_DRILL_ZOOM),
         duration: 600,
       });
     };
