@@ -12,6 +12,7 @@ from decimal import Decimal
 
 import pytest
 import respx
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from hiringmap.config import Settings
 from hiringmap.enums import EmploymentType, GeocodeConfidence, JobSource, WorkMode
@@ -69,7 +70,10 @@ async def test_maps_a_posting_with_coordinates(
 
 
 async def test_source_coordinates_become_an_exact_pin(
-    jsearch_client: CrawlClient, jsearch_settings: Settings, mock_http: respx.MockRouter, session
+    jsearch_client: CrawlClient,
+    jsearch_settings: Settings,
+    mock_http: respx.MockRouter,
+    session: AsyncSession,
 ) -> None:
     from hiringmap.ingest.geocode.geocoder import Geocoder
 

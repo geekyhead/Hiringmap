@@ -102,6 +102,10 @@ ADAPTERS: dict[str, AdapterSpec] = {
         source=JobSource.JSEARCH,
         factory=JSearchAdapter,
         is_enabled=lambda s: s.adapter_jsearch_enabled and bool(s.jsearch_api_key),
+        # One host, but each request takes most of a minute. The limiter still
+        # issues one request per second; concurrency only stops us idling
+        # while the server assembles the previous one.
+        concurrency=6,
     ),
     "jsonld_careers": AdapterSpec(
         name="jsonld_careers",

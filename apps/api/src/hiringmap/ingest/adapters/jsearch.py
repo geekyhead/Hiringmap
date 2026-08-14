@@ -44,6 +44,9 @@ log = get_logger(__name__)
 #: 20 pages of 10 for 3 credits is the cheapest ratio the pricing allows.
 PAGES_PER_REQUEST = 20
 RESULTS_PER_PAGE = 10
+#: Assembling 200 results server-side takes 30-90 seconds, well past the
+#: default crawl timeout. Slow is not the same as broken.
+REQUEST_TIMEOUT_SECONDS = 120.0
 
 _EMPLOYMENT_TYPES: dict[str, EmploymentType] = {
     "FULLTIME": EmploymentType.FULL_TIME,
@@ -122,6 +125,7 @@ class JSearchAdapter:
                 "method": "tools/call",
                 "params": {"name": "get_search", "arguments": {"query": arguments}},
             },
+            timeout=REQUEST_TIMEOUT_SECONDS,
         )
         return _unwrap_mcp(response.text, self.target)
 

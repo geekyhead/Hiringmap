@@ -35,6 +35,13 @@ _LEGAL_SUFFIXES = (
     "corp",
 )
 
+#: Trailing words that name a careers portal, not the employer. Aggregators
+#: report the publisher as the company -- "Hitachi Careers" is Hitachi.
+_PORTAL_SUFFIXES = ("careers", "career", "jobs", "recruitment", "hiring")
+#: A domain-style name is the same company as the bare one: Amazon.com is
+#: Amazon. Only stripped when something remains.
+_DOMAIN_SUFFIX = re.compile(r"\.(com|in|io|co|net|org|ai|dev)$", re.IGNORECASE)
+
 _NON_ALNUM = re.compile(r"[^a-z0-9]+")
 _WHITESPACE = re.compile(r"\s+")
 
@@ -49,12 +56,24 @@ def normalize(value: str) -> str:
 
 
 def normalize_company(name: str) -> str:
-    """Company name reduced to its identity, legal suffixes removed."""
-    result = normalize(name)
+    """Company name reduced to its identity.
+
+    Strips legal suffixes, a domain ending, and a trailing portal word. Without
+    the last two, an aggregator reporting "Amazon.com" and "Hitachi Careers"
+    creates second company rows alongside "Amazon" and "Hitachi", splitting
+    their jobs across two pins.
+    """
+    result = normalize(_DOMAIN_SUFFIX.sub("", name.strip()))
     changed = True
     while changed:
         changed = False
         for suffix in _LEGAL_SUFFIXES:
+            if result.endswith(" " + suffix):
+                result = result[: -(len(suffix) + 1)].strip()
+                changed = True
+        for suffix in _PORTAL_SUFFIXES:
+            # Only when a real name precedes it, so a company actually called
+            # "Careers" survives.
             if result.endswith(" " + suffix):
                 result = result[: -(len(suffix) + 1)].strip()
                 changed = True

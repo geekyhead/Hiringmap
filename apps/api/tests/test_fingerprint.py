@@ -90,3 +90,25 @@ def test_fingerprint_is_sha256_hex() -> None:
 
 def test_title_normalization_keeps_distinct_titles_distinct() -> None:
     assert normalize_title("Data Scientist") != normalize_title("Data Engineer")
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        ("Amazon.com", "Amazon"),
+        ("Hitachi Careers", "Hitachi"),
+        ("Cisco Careers", "Cisco"),
+        ("Zerodha.in", "Zerodha"),
+        ("Freshworks Jobs", "Freshworks"),
+    ],
+)
+def test_portal_and_domain_names_are_the_same_company(a: str, b: str) -> None:
+    """Aggregators report the publisher as the employer. Without this,
+    "Hitachi Careers" becomes a second company alongside "Hitachi" and their
+    jobs split across two pins.
+    """
+    assert normalize_company(a) == normalize_company(b)
+
+
+def test_a_company_actually_called_careers_survives() -> None:
+    assert normalize_company("Careers") == "careers"

@@ -159,6 +159,7 @@ class CrawlClient:
         params: dict[str, Any] | None = None,
         headers: dict[str, str] | None = None,
         json_body: Any | None = None,
+        timeout: float | None = None,
     ) -> httpx.Response:
         await self._check_robots(url)
         host = host_of(url)
@@ -170,7 +171,14 @@ class CrawlClient:
             self._request_count += 1
             try:
                 response = await self._client.request(
-                    method, url, params=params, headers=headers, json=json_body
+                    method,
+                    url,
+                    params=params,
+                    headers=headers,
+                    json=json_body,
+                    # Some endpoints are legitimately slow: a 20-page JSearch
+                    # request takes the better part of a minute to assemble.
+                    timeout=timeout if timeout is not None else httpx.USE_CLIENT_DEFAULT,
                 )
             except httpx.TimeoutException:
                 log.warning("crawl.timeout", url=url, attempt=attempt + 1, of=attempts)
