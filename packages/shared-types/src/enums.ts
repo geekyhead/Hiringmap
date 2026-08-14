@@ -48,6 +48,7 @@ export const JOB_SOURCES = [
   "zoho_recruit",
   "freshteam",
   "jsonld_careers",
+  "jsearch",
   "adzuna",
   "jooble",
   "careerjet",

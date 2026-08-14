@@ -186,6 +186,7 @@ def test_every_built_adapter_is_registered() -> None:
         "recruitee",
         "personio",
         "workday",
+        "jsearch",
         "jsonld_careers",
     }
 

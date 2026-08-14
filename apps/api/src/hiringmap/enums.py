@@ -78,6 +78,7 @@ class JobSource(StrEnum):
     # Tier 2: schema.org JobPosting scraped from a careers page.
     JSONLD_CAREERS = "jsonld_careers"
     # Tier 3: licensed aggregators.
+    JSEARCH = "jsearch"
     ADZUNA = "adzuna"
     JOOBLE = "jooble"
     CAREERJET = "careerjet"
@@ -110,6 +111,7 @@ SOURCE_PRIORITY: dict[JobSource, int] = {
     JobSource.NAUKRI_PARTNER: 40,
     JobSource.FOUNDIT_PARTNER: 40,
     JobSource.LINKEDIN_PARTNER: 40,
+    JobSource.JSEARCH: 50,
     JobSource.ADZUNA: 50,
     JobSource.JOOBLE: 50,
     JobSource.CAREERJET: 50,

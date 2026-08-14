@@ -1,0 +1,204 @@
+"""JSearch, the Tier 3 aggregator.
+
+The fixture is a real SSE response with descriptions trimmed, so the transport
+framing under test is the framing the API actually sends.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import pathlib
+from decimal import Decimal
+
+import pytest
+import respx
+
+from hiringmap.config import Settings
+from hiringmap.enums import EmploymentType, GeocodeConfidence, JobSource, WorkMode
+from hiringmap.ingest.adapters.jsearch import JSearchAdapter, _unwrap_mcp
+from hiringmap.ingest.client import CrawlClient, CrawlError
+from hiringmap.ingest.types import RawJob
+
+FIXTURES = pathlib.Path(__file__).parent / "fixtures"
+ENDPOINT = "https://prod.api.market/api/mcp/openwebninja/jobsearch"
+
+
+def sse_body() -> str:
+    return (FIXTURES / "jsearch_sse.txt").read_text(encoding="utf-8")
+
+
+@pytest.fixture
+def jsearch_settings(crawl_settings: Settings) -> Settings:
+    return crawl_settings.model_copy(
+        update={
+            "jsearch_api_key": "test-key",
+            "jsearch_endpoint": ENDPOINT,
+            "jsearch_excluded_publishers": "LinkedIn,Indeed,Naukri",
+        }
+    )
+
+
+@pytest.fixture
+async def jsearch_client(jsearch_settings: Settings, mock_http: respx.MockRouter) -> CrawlClient:
+    client = CrawlClient(jsearch_settings)
+    return client
+
+
+async def _collect(adapter: JSearchAdapter) -> list[RawJob]:
+    return [job async for job in adapter.discover()]
+
+
+async def test_maps_a_posting_with_coordinates(
+    jsearch_client: CrawlClient, jsearch_settings: Settings, mock_http: respx.MockRouter
+) -> None:
+    """Coordinates are the reason this source is worth the money: no ATS board
+    gives them, so these pins are exact rather than a jittered centroid."""
+    mock_http.post(ENDPOINT).respond(200, text=sse_body())
+
+    jobs = await _collect(
+        JSearchAdapter(jsearch_client, "engineer in Bengaluru", settings=jsearch_settings)
+    )
+    first = jobs[0]
+
+    assert first.source is JobSource.JSEARCH
+    assert first.company.name == "Cisco"
+    location = first.locations[0]
+    assert location.has_coordinates
+    assert location.city == "Bengaluru"
+    assert location.country == "IN"
+
+
+async def test_source_coordinates_become_an_exact_pin(
+    jsearch_client: CrawlClient, jsearch_settings: Settings, mock_http: respx.MockRouter, session
+) -> None:
+    from hiringmap.ingest.geocode.geocoder import Geocoder
+
+    mock_http.post(ENDPOINT).respond(200, text=sse_body())
+    jobs = await _collect(JSearchAdapter(jsearch_client, "q", settings=jsearch_settings))
+
+    result = await Geocoder(session, providers=[]).geocode(jobs[0].locations[0])
+    assert result is not None
+    assert result.confidence is GeocodeConfidence.EXACT
+
+
+async def test_prefers_a_direct_apply_link(
+    jsearch_client: CrawlClient, jsearch_settings: Settings, mock_http: respx.MockRouter
+) -> None:
+    """apply_options lists every publisher carrying the job. The employer's own
+    link beats a board redirect for the candidate and rots less often."""
+    mock_http.post(ENDPOINT).respond(200, text=sse_body())
+
+    jobs = await _collect(JSearchAdapter(jsearch_client, "q", settings=jsearch_settings))
+    designer = next(job for job in jobs if job.title == "Staff Product Designer")
+    assert designer.apply_url == "https://peregrine.example/careers/designer"
+
+
+async def test_maps_remote_and_salary(
+    jsearch_client: CrawlClient, jsearch_settings: Settings, mock_http: respx.MockRouter
+) -> None:
+    mock_http.post(ENDPOINT).respond(200, text=sse_body())
+
+    jobs = await _collect(JSearchAdapter(jsearch_client, "q", settings=jsearch_settings))
+    designer = next(job for job in jobs if job.title == "Staff Product Designer")
+    assert designer.work_mode is WorkMode.REMOTE
+    assert designer.salary is not None
+    assert designer.salary.min_amount == Decimal("2500000")
+
+
+async def test_parses_the_en_dash_employment_type(
+    jsearch_client: CrawlClient, jsearch_settings: Settings, mock_http: respx.MockRouter
+) -> None:
+    """The API writes "Full–time" with an en dash, which a naive map misses."""
+    mock_http.post(ENDPOINT).respond(200, text=sse_body())
+    jobs = await _collect(JSearchAdapter(jsearch_client, "q", settings=jsearch_settings))
+    assert jobs[0].employment_type is EmploymentType.FULL_TIME
+
+
+async def test_posted_at_is_parsed(
+    jsearch_client: CrawlClient, jsearch_settings: Settings, mock_http: respx.MockRouter
+) -> None:
+    mock_http.post(ENDPOINT).respond(200, text=sse_body())
+    jobs = await _collect(JSearchAdapter(jsearch_client, "q", settings=jsearch_settings))
+    assert jobs[0].posted_at is not None
+    assert jobs[0].posted_at.tzinfo is dt.UTC
+
+
+async def test_excluded_publishers_are_sent_upstream(
+    jsearch_client: CrawlClient, jsearch_settings: Settings, mock_http: respx.MockRouter
+) -> None:
+    """The no-LinkedIn/Naukri rule is enforced at the request, not after the
+    fact, so their listings never reach our database at all."""
+    route = mock_http.post(ENDPOINT).respond(200, text=sse_body())
+    await _collect(JSearchAdapter(jsearch_client, "q", settings=jsearch_settings))
+
+    import json
+
+    sent = json.loads(route.calls.last.request.content)
+    arguments = sent["params"]["arguments"]["query"]
+    assert arguments["exclude_job_publishers"] == "LinkedIn,Indeed,Naukri"
+    assert arguments["country"] == "in"
+    # 20 pages for 3 credits beats 20 single-page calls for 20.
+    assert arguments["num_pages"] == 20
+
+
+async def test_the_api_key_is_sent_as_a_bearer_token(
+    jsearch_client: CrawlClient, jsearch_settings: Settings, mock_http: respx.MockRouter
+) -> None:
+    route = mock_http.post(ENDPOINT).respond(200, text=sse_body())
+    await _collect(JSearchAdapter(jsearch_client, "q", settings=jsearch_settings))
+    assert route.calls.last.request.headers["Authorization"] == "Bearer test-key"
+
+
+async def test_a_missing_key_fails_loudly(
+    crawl_settings: Settings, mock_http: respx.MockRouter
+) -> None:
+    client = CrawlClient(crawl_settings)
+    adapter = JSearchAdapter(client, "q", settings=crawl_settings)
+    with pytest.raises(CrawlError, match="JSEARCH_API_KEY"):
+        await _collect(adapter)
+    await client.aclose()
+
+
+# ------------------------------------------------------------------ framing
+
+
+def test_unwraps_the_doubly_wrapped_payload() -> None:
+    """SSE frame -> JSON-RPC envelope -> text block -> the actual JSON."""
+    payload = _unwrap_mcp(sse_body(), "q")
+    assert payload["status"] == "OK"
+    assert len(payload["data"]) == 2
+
+
+def test_an_upstream_error_is_surfaced() -> None:
+    """ "No active Subscription found" arrives as a successful JSON-RPC result
+    carrying an error string, so isError has to be checked explicitly."""
+    body = (
+        'event: message\ndata: {"result":{"content":[{"type":"text",'
+        '"text":"Error 400: {\\"message\\":\\"No active Subscription found.\\"}"}],'
+        '"isError":true},"jsonrpc":"2.0","id":1}\n\n'
+    )
+    with pytest.raises(CrawlError, match="No active Subscription"):
+        _unwrap_mcp(body, "q")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "",
+        "event: message\n",
+        "event: message\ndata: not-json\n",
+        'event: message\ndata: {"error":{"code":-32000}}\n',
+    ],
+)
+def test_malformed_frames_raise_rather_than_return_nothing(body: str) -> None:
+    with pytest.raises(CrawlError):
+        _unwrap_mcp(body, "q")
+
+
+def test_licensed_api_origins_are_narrow() -> None:
+    """The robots exemption must only ever cover an endpoint we hold a key for."""
+    without = Settings(jsearch_api_key="", jsearch_endpoint=ENDPOINT)
+    assert without.licensed_api_origins == frozenset()
+
+    with_key = Settings(jsearch_api_key="k", jsearch_endpoint=ENDPOINT)
+    assert with_key.licensed_api_origins == frozenset({"https://prod.api.market"})

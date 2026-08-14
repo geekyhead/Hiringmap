@@ -71,6 +71,13 @@ def crawl_settings() -> Settings:
         crawl_timeout_seconds=5,
         crawl_max_retries=2,
         crawl_respect_robots=True,
+        # Blanked explicitly. Settings reads the developer's .env, so without
+        # this a test run would pick up real credentials and could spend real
+        # API credits against a live endpoint.
+        jsearch_api_key="",
+        anthropic_api_key="",
+        adzuna_app_key="",
+        jooble_api_key="",
     )
 
 

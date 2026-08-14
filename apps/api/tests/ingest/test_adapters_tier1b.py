@@ -211,6 +211,7 @@ def test_every_viable_provider_is_registered() -> None:
         "recruitee",
         "personio",
         "workday",
+        "jsearch",
         "jsonld_careers",
     }
 

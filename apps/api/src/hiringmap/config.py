@@ -61,6 +61,15 @@ class Settings(BaseSettings):
     adapter_personio_enabled: bool = True
     adapter_workday_enabled: bool = True
     adapter_jsonld_careers_enabled: bool = True
+    # Tier 3 aggregator. Reaches jobs no ATS board exposes, at the cost of
+    # indirect provenance -- see adapters/jsearch.py.
+    adapter_jsearch_enabled: bool = False
+    jsearch_api_key: str = ""
+    jsearch_endpoint: str = "https://prod.api.market/api/mcp/openwebninja/jobsearch"
+    #: Publishers whose own terms we have chosen not to take data from. The
+    #: aggregator surfaces their listings; excluding them upstream keeps the
+    #: "no LinkedIn/Naukri/Indeed" rule true no matter which source we add.
+    jsearch_excluded_publishers: str = "LinkedIn,Indeed,Naukri,Glassdoor,Foundit,Monster,Shine"
     adapter_adzuna_enabled: bool = False
     adzuna_app_id: str = ""
     adzuna_app_key: str = ""
@@ -131,6 +140,29 @@ class Settings(BaseSettings):
         if not host:
             return True
         return any(host == tld.lstrip(".") or host.endswith(tld) for tld in PLACEHOLDER_TLDS)
+
+    @property
+    def licensed_api_origins(self) -> frozenset[str]:
+        """Origins we hold a paid subscription to, exempt from robots.txt.
+
+        robots.txt governs crawlers: agents that discover and index content
+        they were not invited to. It does not govern an authenticated client
+        calling an API it has bought. api.market publishes `Disallow: /api/`
+        to keep search engines out of its endpoint URLs -- reading that as
+        "subscribers may not call the product" would make the product
+        unusable, which is plainly not the intent.
+
+        This is deliberately narrow: an origin only lands here when a key for
+        it is configured, so it can never silently exempt something we are
+        merely crawling. Contrast Nominatim, where robots *and* the published
+        usage policy both said no -- there the answer was to stop.
+        """
+        origins: set[str] = set()
+        if self.jsearch_api_key and self.jsearch_endpoint:
+            parts = urlsplit(self.jsearch_endpoint)
+            if parts.scheme and parts.netloc:
+                origins.add(f"{parts.scheme}://{parts.netloc}")
+        return frozenset(origins)
 
     def check_crawl_identity(self) -> None:
         """Fail loudly rather than crawl the internet anonymously.

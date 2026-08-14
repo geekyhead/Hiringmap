@@ -25,7 +25,7 @@ import httpx
 
 from hiringmap.config import Settings, get_settings
 from hiringmap.ingest.ratelimit import HostRateLimiter
-from hiringmap.ingest.robots import RobotsCache, RobotsRules, host_of
+from hiringmap.ingest.robots import RobotsCache, RobotsRules, host_of, origin_of
 from hiringmap.logging import get_logger
 
 log = get_logger(__name__)
@@ -90,6 +90,7 @@ class CrawlClient:
             limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
             transport=transport,
         )
+        self._licensed_origins = self._settings.licensed_api_origins
         self._limiter = HostRateLimiter(self._settings.crawl_default_rate_limit_per_sec)
         self._robots = RobotsCache(self._client, self._user_agent)
         self._request_count = 0
@@ -123,6 +124,10 @@ class CrawlClient:
     async def _check_robots(self, url: str) -> None:
         if not self._settings.crawl_respect_robots:
             log.warning("crawl.robots_disabled", url=url)
+            return
+        # A paid API is not a crawl target. See Settings.licensed_api_origins.
+        if self._licensed_origins and origin_of(url) in self._licensed_origins:
+            log.debug("crawl.licensed_api", url=url)
             return
         rules = await self._robots.rules_for(url)
         if rules.crawl_delay is not None:

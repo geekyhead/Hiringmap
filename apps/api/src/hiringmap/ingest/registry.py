@@ -17,6 +17,7 @@ from hiringmap.config import Settings, get_settings
 from hiringmap.enums import SOURCE_PRIORITY, JobSource
 from hiringmap.ingest.adapters.ashby import AshbyAdapter
 from hiringmap.ingest.adapters.greenhouse import GreenhouseAdapter
+from hiringmap.ingest.adapters.jsearch import JSearchAdapter
 from hiringmap.ingest.adapters.jsonld_careers import JsonLdCareersAdapter
 from hiringmap.ingest.adapters.lever import LeverAdapter
 from hiringmap.ingest.adapters.personio import PersonioAdapter
@@ -95,6 +96,12 @@ ADAPTERS: dict[str, AdapterSpec] = {
         is_enabled=lambda s: s.adapter_workday_enabled,
         # Every tenant is its own host.
         concurrency=6,
+    ),
+    "jsearch": AdapterSpec(
+        name="jsearch",
+        source=JobSource.JSEARCH,
+        factory=JSearchAdapter,
+        is_enabled=lambda s: s.adapter_jsearch_enabled and bool(s.jsearch_api_key),
     ),
     "jsonld_careers": AdapterSpec(
         name="jsonld_careers",
