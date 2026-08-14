@@ -341,5 +341,45 @@ async def _discover(
         typer.echo(f"wrote {out_path}")
 
 
+@app.command("reslug")
+def reslug_command(
+    apply: Annotated[
+        bool, typer.Option("--apply", help="Write the changes. Omit for a dry run.")
+    ] = False,
+) -> None:
+    """Recompute company slugs and job fingerprints, merging what now collides.
+
+    Run this after changing ``normalize_company``. Both values are derived once
+    at write time, so existing rows keep the identity they were written with --
+    including fingerprints, which is what stops the next crawl from matching
+    them. See ``hiringmap.scripts.reslug``.
+    """
+    configure_logging()
+    asyncio.run(_reslug(apply))
+
+
+async def _reslug(apply: bool) -> None:
+    from hiringmap.scripts.reslug import reslug
+
+    factory = create_session_factory(create_engine())
+    async with factory() as session:
+        report = reslug_report = await reslug(session)
+        if apply:
+            await session.commit()
+        else:
+            await session.rollback()
+
+    typer.echo("")
+    typer.echo(f"companies merged      {report.companies_merged}")
+    typer.echo(f"companies renamed     {report.companies_renamed}")
+    typer.echo(f"locations merged      {report.locations_merged}")
+    typer.echo(f"duplicate jobs merged {report.duplicate_jobs_merged}")
+    typer.echo(f"fingerprints rewrite  {report.fingerprints_rewritten}")
+    if reslug_report.clean:
+        typer.echo("\nnothing to do -- every derived identity already matches the code")
+    elif not apply:
+        typer.echo("\ndry run -- rolled back. Re-run with --apply to write.")
+
+
 if __name__ == "__main__":
     app()
