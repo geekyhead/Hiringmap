@@ -11,10 +11,10 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 from urllib.parse import urlsplit
-from urllib.robotparser import RobotFileParser
 
 import httpx
 
+from hiringmap.ingest.robots_rules import RobotsPolicy
 from hiringmap.logging import get_logger
 
 log = get_logger(__name__)
@@ -27,7 +27,7 @@ ROBOTS_TIMEOUT_SECONDS = 10.0
 
 @dataclass(slots=True)
 class RobotsRules:
-    parser: RobotFileParser | None
+    policy: RobotsPolicy | None
     fetched_at: float
     crawl_delay: float | None
     #: `Sitemap:` directives. How a site tells us which pages exist, which is
@@ -41,9 +41,9 @@ class RobotsRules:
         return now - self.fetched_at > ROBOTS_TTL_SECONDS
 
     def allows(self, url: str, user_agent: str) -> bool:
-        if self.parser is None:
+        if self.policy is None:
             return True
-        return self.parser.can_fetch(user_agent, url)
+        return self.policy.can_fetch(user_agent, url)
 
 
 def origin_of(url: str) -> str:
@@ -99,13 +99,15 @@ class RobotsCache:
             log.info("robots.absent", origin=origin, status=response.status_code)
             return RobotsRules(None, now, None, (), assumed_allow=True)
 
-        parser = RobotFileParser()
-        parser.parse(response.text.splitlines())
-        delay = parser.crawl_delay(self._user_agent)
-        crawl_delay = float(delay) if delay is not None else None
-        sitemaps = tuple(parser.site_maps() or ())
-        log.debug("robots.loaded", origin=origin, crawl_delay=crawl_delay, sitemaps=len(sitemaps))
-        return RobotsRules(parser, now, crawl_delay, sitemaps, assumed_allow=False)
+        policy = RobotsPolicy.parse(response.text)
+        crawl_delay = policy.crawl_delay(self._user_agent)
+        log.debug(
+            "robots.loaded",
+            origin=origin,
+            crawl_delay=crawl_delay,
+            sitemaps=len(policy.sitemaps),
+        )
+        return RobotsRules(policy, now, crawl_delay, policy.sitemaps, assumed_allow=False)
 
     def forget(self, url: str) -> None:
         self._entries.pop(origin_of(url), None)

@@ -123,17 +123,31 @@ will change.
 
 ## Target discovery
 
-Knowing what to crawl is the hard part; the adapters are easy.
+Knowing what to crawl is the hard part; the adapters are easy. There are two
+mechanisms, and they fail in different places, which is why both exist.
+
+**Guessing** tries a name against every vendor:
 
 ```bash
-make probe a=greenhouse       # board tokens, from board_candidates.txt
-make probe a=jsonld_careers   # company domains, from careers_candidates.txt
+make probe a=greenhouse       # from board_candidates.txt
 ```
 
-One pass per candidate against the same code path the adapter uses, at the
-normal rate limit. Keeps whatever answers with India jobs. Survivors go into
-`ingest/data/boards.yaml`. Add candidates freely — one that does not exist costs
-a single 404, while a company nobody tried stays invisible.
+Cheap and parallel, but the hit rate is about 5%, and it can never find a
+company whose token does not resemble its name.
+
+**Discovery** asks the company instead:
+
+```bash
+make discover                 # from careers_candidates.txt
+```
+
+It fetches each careers page and reads the ATS link out of the redirect or the
+HTML. That is how Razorpay's board turned up as
+`razorpaysoftwareprivatelimited` — guessing would never have produced it, and
+it is also how both Workday tenants were found. It fails when a careers page
+renders its ATS link in JavaScript, which in India is most of them.
+
+Survivors from either route go into `ingest/data/boards.yaml`.
 
 ## Geocoding, and the one place the brief did not survive contact
 

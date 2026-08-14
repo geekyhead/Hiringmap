@@ -19,6 +19,10 @@ from hiringmap.ingest.adapters.ashby import AshbyAdapter
 from hiringmap.ingest.adapters.greenhouse import GreenhouseAdapter
 from hiringmap.ingest.adapters.jsonld_careers import JsonLdCareersAdapter
 from hiringmap.ingest.adapters.lever import LeverAdapter
+from hiringmap.ingest.adapters.personio import PersonioAdapter
+from hiringmap.ingest.adapters.recruitee import RecruiteeAdapter
+from hiringmap.ingest.adapters.workable import WorkableAdapter
+from hiringmap.ingest.adapters.workday import WorkdayAdapter
 from hiringmap.ingest.client import CrawlClient
 from hiringmap.ingest.protocol import SourceAdapter
 
@@ -63,6 +67,35 @@ ADAPTERS: dict[str, AdapterSpec] = {
         factory=AshbyAdapter,
         is_enabled=lambda s: s.adapter_ashby_enabled,
     ),
+    "workable": AdapterSpec(
+        name="workable",
+        source=JobSource.WORKABLE,
+        factory=WorkableAdapter,
+        is_enabled=lambda s: s.adapter_workable_enabled,
+    ),
+    "recruitee": AdapterSpec(
+        name="recruitee",
+        source=JobSource.RECRUITEE,
+        factory=RecruiteeAdapter,
+        # One subdomain per tenant, so these are separate hosts.
+        is_enabled=lambda s: s.adapter_recruitee_enabled,
+        concurrency=6,
+    ),
+    "personio": AdapterSpec(
+        name="personio",
+        source=JobSource.PERSONIO,
+        factory=PersonioAdapter,
+        is_enabled=lambda s: s.adapter_personio_enabled,
+        concurrency=6,
+    ),
+    "workday": AdapterSpec(
+        name="workday",
+        source=JobSource.WORKDAY,
+        factory=WorkdayAdapter,
+        is_enabled=lambda s: s.adapter_workday_enabled,
+        # Every tenant is its own host.
+        concurrency=6,
+    ),
     "jsonld_careers": AdapterSpec(
         name="jsonld_careers",
         source=JobSource.JSONLD_CAREERS,
@@ -79,6 +112,16 @@ UNAVAILABLE: dict[str, str] = {
     "naukri_partner": "requires a signed data partnership; no public API",
     "foundit_partner": "requires a signed data partnership; no public API",
     "linkedin_partner": "requires a signed data partnership; no public API",
+    # Investigated 2026-08-13. Each reason is a measured result, not a guess.
+    "smartrecruiters": (
+        "robots.txt allows /v1/companies/ for LinkedInBot only and disallows "
+        "everyone else; needs an allowlist agreement"
+    ),
+    "keka": "no public job API found; /careers redirects to a tenant portal",
+    "darwinbox": "careers portal is an SPA shell with no public JSON endpoint",
+    "zoho_recruit": "careers pages are server-rendered HTML; no JSON board API",
+    "teamtailor": "public jobs.json feed carries no location, so nothing to place on a map",
+    "freshteam": "product discontinued by Freshworks; endpoints 503 or robots-blocked",
 }
 
 

@@ -45,10 +45,10 @@ ingest: ## Crawl one adapter: make ingest a=greenhouse
 	cd $(API) && $(UV) run python -m hiringmap.ingest run --adapter $(a)
 
 .PHONY: ingest-all
-ingest-all: ## Crawl every enabled Tier 1 adapter
-	cd $(API) && $(UV) run python -m hiringmap.ingest run --adapter greenhouse
-	cd $(API) && $(UV) run python -m hiringmap.ingest run --adapter lever
-	cd $(API) && $(UV) run python -m hiringmap.ingest run --adapter ashby
+ingest-all: ## Crawl every enabled adapter
+	for a in greenhouse lever ashby workable recruitee personio workday jsonld_careers; do \
+		(cd $(API) && $(UV) run python -m hiringmap.ingest run --adapter $$a) || exit 1; \
+	done
 
 .PHONY: ingest-stats
 ingest-stats: ## Live counts: companies, jobs, cities, geocode confidence
@@ -57,6 +57,11 @@ ingest-stats: ## Live counts: companies, jobs, cities, geocode confidence
 .PHONY: adapters
 adapters: ## List adapters, their flags, and their target counts
 	cd $(API) && $(UV) run python -m hiringmap.ingest list-adapters
+
+.PHONY: discover
+discover: ## Read ATS board tokens off company careers pages
+	cd $(API) && $(UV) run python -m hiringmap.ingest discover \
+		--domains src/hiringmap/ingest/data/careers_candidates.txt
 
 .PHONY: probe
 probe: ## Find live board tokens: make probe a=greenhouse

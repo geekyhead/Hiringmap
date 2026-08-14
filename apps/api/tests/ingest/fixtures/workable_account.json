@@ -1,0 +1,39 @@
+{
+  "name": "Peregrine Payments",
+  "description": "<p>Payments infrastructure.</p>",
+  "jobs": [
+    {
+      "title": "Analytics Engineer",
+      "shortcode": "B76C11B977",
+      "employment_type": "Full-time",
+      "telecommuting": false,
+      "department": "Business Intelligence",
+      "url": "https://apply.workable.com/j/B76C11B977",
+      "application_url": "https://apply.workable.com/j/B76C11B977/apply",
+      "published_on": "2026-07-10",
+      "created_at": "2026-07-10",
+      "country": "India",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "locations": [
+        { "country": "India", "countryCode": "IN", "city": "Bengaluru", "region": "Karnataka", "hidden": false },
+        { "country": "India", "countryCode": "IN", "city": "Pune", "region": "Maharashtra", "hidden": false },
+        { "country": "United Kingdom", "countryCode": "GB", "city": "London", "region": "England", "hidden": true }
+      ],
+      "description": "<p>Own the reporting layer. 4-7 years of experience.</p>"
+    },
+    {
+      "title": "Staff Product Designer",
+      "shortcode": "C99D22A188",
+      "employment_type": "Full-time",
+      "telecommuting": true,
+      "url": "https://apply.workable.com/j/C99D22A188",
+      "application_url": "https://apply.workable.com/j/C99D22A188/apply",
+      "published_on": "2026-07-12",
+      "country": "India",
+      "city": "",
+      "locations": [{ "country": "India", "countryCode": "IN", "city": "", "region": "", "hidden": false }],
+      "description": "<p>Remote within India.</p>"
+    }
+  ]
+}

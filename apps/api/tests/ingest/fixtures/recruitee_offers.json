@@ -1,0 +1,42 @@
+{
+  "offers": [
+    {
+      "id": 2201,
+      "title": "Senior Backend Engineer",
+      "status": "published",
+      "company_name": "Tessellate Analytics",
+      "careers_url": "https://jobs.tessellate.test/o/senior-backend-engineer",
+      "careers_apply_url": "https://jobs.tessellate.test/o/senior-backend-engineer/c/new",
+      "employment_type_code": "fulltime_permanent",
+      "department": "Engineering",
+      "remote": "False",
+      "hybrid": true,
+      "city": "Hyderabad",
+      "country": "India",
+      "country_code": "IN",
+      "state_name": "Telangana",
+      "published_at": "2026-08-05 10:10:39 UTC",
+      "created_at": "2026-08-05 09:41:37 UTC",
+      "description": "<p>Own the ingestion services.</p>",
+      "requirements": "<p>5+ years of experience.</p>",
+      "locations": [
+        {
+          "city": "Hyderabad",
+          "state": "Telangana",
+          "country": "India",
+          "country_code": "IN",
+          "postal_code": "500081",
+          "street": "HITEC City"
+        }
+      ]
+    },
+    {
+      "id": 2202,
+      "title": "Closed Role",
+      "status": "closed",
+      "careers_apply_url": "https://jobs.tessellate.test/o/closed",
+      "city": "Pune",
+      "country_code": "IN"
+    }
+  ]
+}

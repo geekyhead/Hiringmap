@@ -70,6 +70,7 @@ class JobSource(StrEnum):
     RECRUITEE = "recruitee"
     TEAMTAILOR = "teamtailor"
     PERSONIO = "personio"
+    WORKDAY = "workday"
     DARWINBOX = "darwinbox"
     KEKA = "keka"
     ZOHO_RECRUIT = "zoho_recruit"
@@ -101,6 +102,7 @@ SOURCE_PRIORITY: dict[JobSource, int] = {
     JobSource.RECRUITEE: 30,
     JobSource.TEAMTAILOR: 30,
     JobSource.PERSONIO: 30,
+    JobSource.WORKDAY: 30,
     JobSource.DARWINBOX: 30,
     JobSource.KEKA: 30,
     JobSource.ZOHO_RECRUIT: 30,

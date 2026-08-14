@@ -56,6 +56,10 @@ class Settings(BaseSettings):
     adapter_greenhouse_enabled: bool = True
     adapter_lever_enabled: bool = True
     adapter_ashby_enabled: bool = True
+    adapter_workable_enabled: bool = True
+    adapter_recruitee_enabled: bool = True
+    adapter_personio_enabled: bool = True
+    adapter_workday_enabled: bool = True
     adapter_jsonld_careers_enabled: bool = True
     adapter_adzuna_enabled: bool = False
     adzuna_app_id: str = ""

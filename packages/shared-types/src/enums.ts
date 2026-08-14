@@ -42,6 +42,7 @@ export const JOB_SOURCES = [
   "recruitee",
   "teamtailor",
   "personio",
+  "workday",
   "darwinbox",
   "keka",
   "zoho_recruit",

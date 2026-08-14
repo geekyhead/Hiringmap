@@ -281,5 +281,65 @@ async def _probe(
         typer.echo(f"wrote {len(keepers)} tokens to {out_path}")
 
 
+@app.command("discover")
+def discover(
+    domains: Annotated[pathlib.Path, typer.Option(help="File with one company domain per line")],
+    out: Annotated[
+        pathlib.Path | None, typer.Option(help="Write a boards.yaml fragment here")
+    ] = None,
+    concurrency: Annotated[int, typer.Option(help="Domains to visit at once")] = 8,
+) -> None:
+    """Derive ATS board tokens from company careers pages.
+
+    The opposite of `probe`: instead of guessing tokens against every vendor,
+    ask each company where its jobs live and believe the answer. Domains are
+    public knowledge; tokens are not.
+    """
+    configure_logging()
+    asyncio.run(_discover(domains, out, concurrency))
+
+
+async def _discover(
+    domains_path: pathlib.Path, out_path: pathlib.Path | None, concurrency: int
+) -> None:
+    import yaml
+
+    from hiringmap.ingest.discovery import BoardDiscovery, BoardMatch, merge_into_boards
+
+    domains = [
+        line.strip()
+        for line in domains_path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
+
+    semaphore = asyncio.Semaphore(max(1, concurrency))
+    found: list[BoardMatch] = []
+
+    async with CrawlClient() as client:
+        discovery = BoardDiscovery(client)
+
+        async def visit(domain: str) -> None:
+            async with semaphore:
+                found.extend(await discovery.for_domain(domain))
+
+        await asyncio.gather(*(visit(domain) for domain in domains))
+
+    by_provider: dict[str, list[str]] = {}
+    for match in found:
+        by_provider.setdefault(match.provider, []).append(match.token)
+
+    typer.echo("")
+    for provider, tokens in sorted(by_provider.items()):
+        typer.echo(f"{provider:<16}{len(set(tokens))} boards")
+    typer.echo(
+        f"\n{len({(m.provider, m.token) for m in found})} boards from {len(domains)} domains"
+    )
+
+    if out_path is not None:
+        merged = merge_into_boards({}, found)
+        out_path.write_text(yaml.safe_dump(merged, sort_keys=True), encoding="utf-8")
+        typer.echo(f"wrote {out_path}")
+
+
 if __name__ == "__main__":
     app()

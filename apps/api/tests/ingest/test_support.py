@@ -178,23 +178,46 @@ def test_title_is_checked_before_description() -> None:
 
 
 def test_every_built_adapter_is_registered() -> None:
-    assert set(ADAPTERS) == {"greenhouse", "lever", "ashby", "jsonld_careers"}
+    assert set(ADAPTERS) == {
+        "greenhouse",
+        "lever",
+        "ashby",
+        "workable",
+        "recruitee",
+        "personio",
+        "workday",
+        "jsonld_careers",
+    }
 
 
 def test_only_multi_host_adapters_run_concurrently() -> None:
     """Concurrency across targets that share one API host buys nothing -- the
     rate limiter serializes per host either way. It only helps when each target
     is its own site, which is the JSON-LD case."""
-    assert ADAPTERS["jsonld_careers"].concurrency > 1
-    for name in ("greenhouse", "lever", "ashby"):
+    # One host per tenant: these parallelise.
+    for name in ("jsonld_careers", "recruitee", "personio"):
+        assert ADAPTERS[name].concurrency > 1
+    # One shared API host: concurrency would only queue behind the limiter.
+    for name in ("greenhouse", "lever", "ashby", "workable"):
         assert ADAPTERS[name].concurrency == 1
+    # Workday gives every tenant its own host, so it parallelises.
+    assert ADAPTERS["workday"].concurrency > 1
 
 
 def test_tier_four_sources_explain_themselves() -> None:
     """`list-adapters` must say why LinkedIn is missing, not stay silent."""
-    assert set(UNAVAILABLE) == {"naukri_partner", "foundit_partner", "linkedin_partner"}
-    for reason in UNAVAILABLE.values():
-        assert "partnership" in reason
+    for name in ("naukri_partner", "foundit_partner", "linkedin_partner"):
+        assert "partnership" in UNAVAILABLE[name]
+
+
+def test_every_unavailable_source_gives_a_reason() -> None:
+    """Includes the vendors probed and rejected, not just Tier 4. A future
+    reader should not have to re-run the investigation to learn why
+    SmartRecruiters is missing."""
+    assert UNAVAILABLE
+    for name, reason in UNAVAILABLE.items():
+        assert reason.strip(), f"{name} has no recorded reason"
+        assert name not in ADAPTERS
 
 
 def test_asking_for_a_tier_four_adapter_says_why() -> None:

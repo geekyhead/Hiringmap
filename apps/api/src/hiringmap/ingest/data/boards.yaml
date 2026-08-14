@@ -1,15 +1,28 @@
 # ATS board tokens to crawl, per adapter.
 #
-# Produced by `python -m hiringmap.ingest probe` against
-# data/board_candidates.txt and filtered to boards that actually list jobs in
-# an Indian city. Re-run the probe after adding candidates:
+# Two mechanisms fill this file, and they are complementary:
 #
-#   make probe a=greenhouse
+#   make probe a=greenhouse      guess tokens from company names (~5% hit rate)
+#   make discover                read the token off the company's careers page
+#
+# Discovery is the better one where it works: it found Razorpay's board as
+# `razorpaysoftwareprivatelimited`, which no amount of guessing would produce.
+# It only fails when a careers page renders its ATS link in JavaScript, which
+# is common in India -- hence keeping both.
 #
 # Safe to hand-edit. Order is preserved and duplicates are dropped on load.
+# Workday tokens are `tenant:wd:site`; every other provider uses a bare token.
+
+ashby:
+  - bureau
+  - notion
+  - sarvam
+  - snowflake
+  - temporal
 
 greenhouse:
   - airbnb
+  - apolloio
   - cockroachlabs
   - databricks
   - datadog
@@ -20,6 +33,7 @@ greenhouse:
   - gitlab
   - glance
   - groww
+  - hackerrank
   - jfrog
   - launchdarkly
   - lucidmotors
@@ -33,16 +47,24 @@ greenhouse:
   - pingidentity
   - postman
   - purestorage
+  - razorpaysoftwareprivatelimited
   - roblox
+  - samsara
+  - sigmoid
   - singlestore
   - stage
+  - stripe
   - turing
   - twilio
   - zoominfo
   - zscaler
 
+jsonld_careers:
+  []
+
 lever:
   - cred
+  - epifi
   - jumpcloud
   - kenko
   - meesho
@@ -53,27 +75,15 @@ lever:
   - sophos
   - zeta
 
-ashby:
-  - bureau
-  - notion
-  - sarvam
-  - snowflake
-  - temporal
+personio:
+  []
 
-# Empty, and that is a measured result rather than an oversight.
-#
-# All 159 domains in careers_candidates.txt were probed on 2026-08-13. Every
-# one returned zero schema.org JobPosting markup. A direct check of 20 of them
-# found 4 publishing some ld+json (Organization, WebSite) and none publishing
-# JobPosting.
-#
-# Indian careers pages are overwhelmingly JS-rendered React shells that either
-# delegate to a hosted ATS or fetch openings from a private API after load.
-# The brief's premise -- that careers pages embed JobPosting to reach Google
-# for Jobs -- holds far less here than in US/EU markets, where Naukri rather
-# than Google is the organic-reach channel.
-#
-# The adapter stays: it is correct, tested against real schema.org shapes, and
-# costs nothing while this list is empty. Add a domain the moment one publishes
-# the markup, and re-probe periodically -- this will change.
-jsonld_careers: []
+recruitee:
+  - box8
+
+workable:
+  []
+
+workday:
+  - browserstack:wd3:External
+  - uniphore:wd503:Uniphore
