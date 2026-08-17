@@ -1,18 +1,26 @@
 ashby:
 - CUBE
 - Coder
+- Nivoda
 - amplify
 - bureau
 - coder
 - dialogueai
 - hinge-health
 - langfuse
+- level-ai
 - loopio
+- mercor
+- neara
 - notion
+- opengov
+- prophetic-technologies
 - sarvam
+- savvymoney
 - snowflake
 - temporal
 greenhouse:
+- aechelontechnology
 - airbnb
 - apolloio
 - arcanaanalytics
@@ -49,13 +57,22 @@ greenhouse:
 - purestorage
 - razorpaysoftwareprivatelimited
 - roblox
+- sagent
+- sagentindia
 - samsara
+- sezzle
 - sigmoid
 - singlestore
+- soroco
+- speechify
 - stage
 - stripe
 - turing
 - twilio
+- wrike
+- yipitdata
+- yugabyte
+- zenoti
 - zoominfo
 - zscaler
 jsearch:
@@ -349,6 +366,7 @@ jsearch:
 - project manager in Thiruvananthapuram, India
 jsonld_careers: []
 lever:
+- binance
 - cin7
 - cred
 - deloitte
@@ -360,9 +378,13 @@ lever:
 - kenko
 - meesho
 - mindtickle
+- neuron7
+- nium
 - outreach
 - paytm
+- revealtech
 - saviynt
+- shieldai
 - sophos
 - zeta
 personio:
@@ -371,15 +393,20 @@ recruitee:
 - box8
 - fullcreative
 - hudsonmanpower
+- transperfect
 - u002Flivtech
 workable:
 - advantmed
 - allucent
 - cynet-corp
 - fe-fundinfo
+- supportyourapp
+- velotio
+- weekday-1
 workday:
 - abbott:wd5:abbottcareers
 - abglobal:wd1:alliancebernsteincareers
+- accelya:wd103:Careers
 - accenture:wd103:AccentureCareers
 - ag:wd3:Airbus
 - alcon:wd5:careers_alcon
@@ -420,13 +447,53 @@ workday:
 - gevernova:wd5:Vernova_ExternalSite
 - ghr:wd1:en-us
 - guidehouse:wd1:External
+- ingrammicro:wd5:IngramMicro
+- jci:wd5:JCI
+- kaleris:wd501:kaleris_careers
 - kyndryl:wd5:KyndrylEarlyCareers
 - kyndryl:wd5:KyndrylProfessionalCareers
+- lighting:wd3:jobs-and-careers
+- mdtkangaroo:wd108:MiniMedCareers
+- medable:wd503:explore-career-opportunities
+- medtronic:wd1:MedtronicCareers
+- mosaic:wd5:mosaic
+- mycon:wd504:MYCON
+- nationstar:wd5:MrCooper
+- ncratleos:wd1:ext_apacatleos
+- ncratleos:wd1:ext_atleos_us
+- ncratleos:wd1:ext_non_usalteos
 - nttglobaldatacenters:wd501:External
 - osv-chegg:wd5:Chegg
+- owensminor:wd1:OMCareers
+- paloaltonetworks:wd5:panwexternalcareers
+- piramalpharma:wd102:PIRAMAL_EXTERNAL_CAREERS
+- qualys:wd5:Careers
+- quantiphi:wd1:Careers_at_Quantiphi
 - quickenloans:wd5:rocket_careers
+- rackspace:wd1:External
+- redhat:wd5:jobs
+- regnology:wd103:Regnology
 - relx:wd3:ElsevierJobs
+- riministreet:wd1:RiminiStreet
+- roberthalf:wd1:ProtivitiNA
+- rockwellautomation:wd1:External_Rockwell_Automation
+- royalihc:wd103:External_Career
+- ryan:wd1:TaxJobs
+- sartorius:wd3:sartoriuscareers
+- sec:wd3:Samsung_Careers
+- solenis:wd1:Solenis
+- sulzer:wd502:SulzerJobs
+- synechron:wd1:SynechronCareers
 - target:wd5:targetcareers
+- temenos:wd103:Temenoscareers
 - theapexgroup:wd3:apexgroupcareers
+- tiketdotcom:wd3:Tiket_Careers
+- transperfect:wd5:transperfect
 - uniphore:wd503:Uniphore
+- usbank:wd1:US_Bank_Careers
+- valeo:wd3:valeo_jobs
 - vanderlande:wd3:careers
+- vhr-otsuka:wd1:Japan_External_Career_Site_OPC
+- workday:wd5:Workday
+- zelis:wd1:ZelisCareers
+- zendesk:wd1:zendesk
