@@ -68,14 +68,22 @@ class Settings(BaseSettings):
     jsearch_endpoint: str = "https://prod.api.market/api/mcp/openwebninja/jobsearch"
     #: Publishers whose own terms we have chosen not to take data from. The
     #: aggregator surfaces their listings; excluding them upstream keeps the
-    #: "no LinkedIn/Naukri/Indeed" rule true no matter which source we add.
-    jsearch_excluded_publishers: str = "LinkedIn,Indeed,Naukri,Glassdoor,Foundit,Monster,Shine"
+    #: "no Naukri/Indeed" rule true no matter which source we add.
+    #:
+    #: LinkedIn is deliberately not on this list. The rule it came from was
+    #: about *scraping* -- we do not fetch LinkedIn and never have. Taking a
+    #: listing a licensed aggregator already carries, and linking a candidate
+    #: to the public posting, is the same thing we do for bebee and jobaaj.
+    jsearch_excluded_publishers: str = "Indeed,Naukri,Glassdoor,Foundit,Monster,Shine"
     #: Hosts we refuse to send an applicant to, matched against the apply link
     #: itself. ``exclude_job_publishers`` only filters who *published* the
     #: listing; the same excluded site can still turn up inside apply_options
     #: and get chosen as the destination. This is the second half of the rule.
+    #:
+    #: A direct employer link still wins when one exists -- see
+    #: ``_best_apply_link``. These hosts are only ever a last resort.
     banned_apply_hosts: str = (
-        "linkedin.com,indeed.com,naukri.com,naukrigulf.com,glassdoor.com,glassdoor.co.in,"
+        "indeed.com,naukri.com,naukrigulf.com,glassdoor.com,glassdoor.co.in,"
         "foundit.in,foundit.hk,foundit.sg,monster.com,shine.com,iimjobs.com"
     )
 

@@ -134,7 +134,7 @@ async def test_posted_at_is_parsed(
 async def test_excluded_publishers_are_sent_upstream(
     jsearch_client: CrawlClient, jsearch_settings: Settings, mock_http: respx.MockRouter
 ) -> None:
-    """The no-LinkedIn/Naukri rule is enforced at the request, not after the
+    """The no-Naukri/Indeed rule is enforced at the request, not after the
     fact, so their listings never reach our database at all."""
     route = mock_http.post(ENDPOINT).respond(200, text=sse_body())
     await _collect(JSearchAdapter(jsearch_client, "q", settings=jsearch_settings))
@@ -232,8 +232,8 @@ def test_quota_exhaustion_is_its_own_error() -> None:
     [
         "https://www.foundit.in/job/123",
         "https://foundit.in/job/123",
-        "https://in.linkedin.com/jobs/view/9",
         "https://www.naukri.com/job-listings-x",
+        "https://www.indeed.com/viewjob?jk=1",
     ],
 )
 def test_banned_hosts_are_never_the_apply_destination(url: str) -> None:
@@ -261,6 +261,33 @@ def test_a_clean_link_still_wins_over_a_banned_direct_one() -> None:
         ]
     }
     assert _best_apply_link(entry, banned) == ("https://careers.acme.com/1", False)
+
+
+def test_linkedin_is_an_allowed_destination() -> None:
+    """Deliberate, and narrower than it looks. The Tier 4 rule this reverses
+    was about *scraping* LinkedIn -- we still never fetch it. This only lets a
+    listing a licensed aggregator already carries link to its public posting,
+    exactly as bebee and jobaaj links already do."""
+    from hiringmap.ingest.adapters.jsearch import _best_apply_link
+
+    banned = Settings().banned_apply_host_set
+    entry = {"apply_options": [{"apply_link": "https://in.linkedin.com/jobs/view/9"}]}
+    assert _best_apply_link(entry, banned) == ("https://in.linkedin.com/jobs/view/9", False)
+
+
+def test_an_employer_link_still_beats_linkedin() -> None:
+    """LinkedIn being allowed must not demote the employer's own form: a job
+    behind a login wall is a worse destination than one that is not."""
+    from hiringmap.ingest.adapters.jsearch import _best_apply_link
+
+    banned = Settings().banned_apply_host_set
+    entry = {
+        "apply_options": [
+            {"apply_link": "https://in.linkedin.com/jobs/view/9", "is_direct": False},
+            {"apply_link": "https://careers.acme.com/1", "is_direct": True},
+        ]
+    }
+    assert _best_apply_link(entry, banned) == ("https://careers.acme.com/1", True)
 
 
 def test_a_lookalike_host_is_not_banned() -> None:
@@ -313,3 +340,19 @@ async def test_the_same_company_lands_in_the_same_place_every_run(
     b = await Geocoder(session, providers=[]).geocode(location, jitter_key="Acme")
     assert a is not None and b is not None
     assert (a.lat, a.lng) == (b.lat, b.lng)
+
+
+def test_the_shipped_publisher_exclusions_no_longer_cover_linkedin() -> None:
+    """Pins the policy itself rather than the plumbing. The fixture above
+    overrides this list, so without this a change to the default would pass
+    every other test in the file.
+
+    Read off the field rather than an instance: Settings loads .env, so an
+    instance would assert on whatever the developer happens to have locally.
+    """
+    field = Settings.model_fields["jsearch_excluded_publishers"]
+    default = str(field.default)
+    assert "LinkedIn" not in default
+    # The rest of the Tier 4 list is unchanged.
+    for publisher in ("Indeed", "Naukri", "Glassdoor", "Foundit"):
+        assert publisher in default
