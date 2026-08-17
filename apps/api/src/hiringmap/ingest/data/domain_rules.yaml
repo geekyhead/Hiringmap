@@ -134,7 +134,9 @@ rules:
   # ---------------------------------------------------------------------------
   - domain: product
     any:
-      - "product manager"
+      # manager|management: aggregators write both, and "Manager, Product
+      # Management" is a single job title in the wild.
+      - "product manage(r|ment)"
       - "product owner"
       - "product lead"
       - "head of product"
@@ -223,6 +225,7 @@ rules:
       - "channel manager"
       - "inside sales"
       - "territory manager"
+      - "relationship manager"
       - "\\bcro\\b"
 
   # ---------------------------------------------------------------------------
@@ -264,6 +267,12 @@ rules:
       - "billing"
       - "accounts payable"
       - "accounts receivable"
+      - "\\bcredit\\b"
+      - "collections?\\b"
+      - "underwrit"
+      - "wealth manage"
+      - "\\bbanker\\b"
+      - "\\bloans?\\b"
       - "investor relations"
 
   # ---------------------------------------------------------------------------
@@ -277,6 +286,8 @@ rules:
       - "talent acquisition"
       - "recruiter"
       - "recruiting"
+      - "recruitment"
+      - "staffing"
       - "people (operations|partner|team)"
       - "people ops"
       - "compensation and benefits"
@@ -284,6 +295,15 @@ rules:
       - "\\bl ?& ?d\\b"
       - "employee (relations|engagement|experience)"
       - "\\bchro\\b"
+    none:
+      # Indian listings advertise the hiring *event* in the title: "Mega
+      # Recruitment Drive - Chat Support" is a support job, and "IISER Pune
+      # Recruitments - Assistant Professor" is an academic post. Neither is HR.
+      - "recruitment drive"
+      - "recruitments\\b"
+      - "off ?campus"
+      - "walk ?in"
+      - "mega (recruitment|hiring)"
 
   # ---------------------------------------------------------------------------
   # Legal
@@ -307,7 +327,15 @@ rules:
   # ---------------------------------------------------------------------------
   - domain: support
     any:
-      - "customer (support|success|service|experience)"
+      - "customer (support|success|service|experience|care|relations)"
+      - "client (relations|engagement)"
+      # BPO. A huge slice of Indian hiring and none of it was being placed.
+      - "(voice|non ?voice) process"
+      - "\\bbpo\\b"
+      - "call cent(er|re)"
+      - "customer care"
+      - "(chat|email) support"
+      - "telecaller"
       - "technical support"
       - "support (specialist|analyst|associate|representative)"
       - "help ?desk"
@@ -322,9 +350,11 @@ rules:
   # ---------------------------------------------------------------------------
   - domain: operations
     any:
-      - "operations"
-      - "program manager"
-      - "project manager"
+      # Singular "operation manager" is a common listing spelling and was the
+      # single largest miss in the unclassified set.
+      - "operations?\\b"
+      - "(program|programme|project) manage(r|ment)"
+      - "\\bpmo\\b"
       - "supply chain"
       - "logistics"
       - "procurement"
@@ -337,6 +367,13 @@ rules:
       - "category manager"
       - "warehouse"
       - "vendor manager"
-      - "process (analyst|excellence)"
+      - "process (analyst|excellence|associate|executive|specialist)"
+      - "executive assistant"
+      - "\\bsecretary\\b"
+      - "front office"
+      - "receptionist"
+      - "housekeeping"
+      - "maintenance"
+      - "inventory"
       - "\\bcoo\\b"
       - "general manager"

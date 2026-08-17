@@ -221,3 +221,52 @@ def test_llm_response_parsing_tolerates_a_code_fence(response: str) -> None:
 )
 def test_llm_garbage_is_rejected_rather_than_guessed(response: str) -> None:
     assert _parse(response, "backend engineer") is None
+
+
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [
+        # Variants the ruleset used to miss. Each was a real listing spelling
+        # found sitting in `other`, not an invented example.
+        ("operation manager", Domain.OPERATIONS),
+        ("senior project management analyst", Domain.OPERATIONS),
+        ("manager product management", Domain.PRODUCT),
+        ("product management intern", Domain.PRODUCT),
+        ("customer care support officer", Domain.SUPPORT),
+        ("customer relations executive", Domain.SUPPORT),
+        ("bpo chat support international", Domain.SUPPORT),
+        ("bps voice process associate", Domain.SUPPORT),
+        ("telecaller job in ahmedabad", Domain.SUPPORT),
+        ("area collections manager lending collections", Domain.FINANCE),
+        ("australian credit analyst", Domain.FINANCE),
+        ("client relationship manager", Domain.SALES),
+        ("junior recruitment executive", Domain.HR),
+        ("executive secretary", Domain.OPERATIONS),
+    ],
+)
+def test_listing_spellings_that_used_to_fall_through(title: str, expected: Domain) -> None:
+    match = get_rules().classify(title)
+    assert match is not None, f"{title!r} still unmatched"
+    assert match.domain is expected
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "iiser pune recruitments assistant professor grade i position",
+        "off campus drive 2026 batch",
+    ],
+)
+def test_a_hiring_event_in_the_title_is_not_an_hr_job(title: str) -> None:
+    """Indian listings advertise the hiring event in the title. "Recruitments"
+    there describes how the post is being filled, not what the post is."""
+    match = get_rules().classify(title)
+    assert match is None or match.domain is not Domain.HR
+
+
+def test_the_hiring_event_exclusion_does_not_swallow_the_actual_job() -> None:
+    """The exclusion must only suppress the wrong answer, not the right one:
+    this is a support role advertised via a recruitment drive."""
+    match = get_rules().classify("mega recruitment drive global chat support freshers")
+    assert match is not None
+    assert match.domain is Domain.SUPPORT

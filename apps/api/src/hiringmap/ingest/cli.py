@@ -381,5 +381,45 @@ async def _reslug(apply: bool) -> None:
         typer.echo("\ndry run -- rolled back. Re-run with --apply to write.")
 
 
+@app.command("reclassify")
+def reclassify_command(
+    apply: Annotated[
+        bool, typer.Option("--apply", help="Write the changes. Omit for a dry run.")
+    ] = False,
+) -> None:
+    """Re-run the ruleset over jobs it could not place the first time.
+
+    Run this after adding patterns to ``domain_rules.yaml``. Classification is
+    cached at ingest, so a broader ruleset does nothing for rows already
+    stored. Only jobs currently in ``other`` are touched -- see
+    ``hiringmap.scripts.reclassify`` for why that restriction matters.
+    """
+    configure_logging()
+    asyncio.run(_reclassify(apply))
+
+
+async def _reclassify(apply: bool) -> None:
+    from hiringmap.scripts.reclassify import reclassify
+
+    factory = create_session_factory(create_engine())
+    async with factory() as session:
+        report = await reclassify(session)
+        if apply:
+            await session.commit()
+        else:
+            await session.rollback()
+
+    typer.echo("")
+    typer.echo(f"distinct unplaced titles  {report.considered}")
+    typer.echo(f"jobs reclassified         {report.reclassified}")
+    typer.echo(f"titles still unmatched    {report.still_unmatched}")
+    for domain, count in report.by_domain.items():
+        typer.echo(f"  {domain:<12} {count}")
+    if report.clean:
+        typer.echo("\nnothing to do -- the ruleset places nothing new")
+    elif not apply:
+        typer.echo("\ndry run -- rolled back. Re-run with --apply to write.")
+
+
 if __name__ == "__main__":
     app()
