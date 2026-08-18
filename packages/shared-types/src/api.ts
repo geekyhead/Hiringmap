@@ -190,6 +190,16 @@ export type PlaceSuggestion = {
   open_jobs: number;
 };
 
+/** A job title the search box can offer, with how many openings match.
+ *
+ * Unlike a place, picking one filters the map instead of moving the camera --
+ * the count is what the filter yields nationwide, not what is in view. */
+export type RoleSuggestion = {
+  title: string;
+  open_jobs: number;
+  domain: Domain | null;
+};
+
 // --------------------------------------------------------------- filters
 
 export const EXPERIENCE_BANDS = ["0-2", "2-5", "5-8", "8-12", "12+"] as const;

@@ -188,6 +188,20 @@ class FiltersMeta(BaseModel):
     default_posted_within_days: int
 
 
+class RoleSuggestion(BaseModel):
+    """A job title the user can search for, with how many openings match.
+
+    Distinct from a place: picking one filters the map rather than moving the
+    camera, so the count is what the filter will yield everywhere, not what is
+    in view.
+    """
+
+    title: str
+    open_jobs: int = 0
+    #: The dominant domain for this title, so the UI can colour it like a pin.
+    domain: Domain | None = None
+
+
 class PlaceSuggestion(BaseModel):
     name: str
     kind: Literal["city", "locality"]

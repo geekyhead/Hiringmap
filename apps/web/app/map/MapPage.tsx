@@ -143,6 +143,12 @@ export function MapPage() {
     if (response) setResult(response);
   }, []);
 
+  const pickRole = (title: string) => {
+    // Filters rather than flying: a role is not a location, and the candidate
+    // usually wants to see where it exists before moving anywhere.
+    setFilters((current) => ({ ...current, q: title }));
+  };
+
   const pickPlace = (place: PlaceSuggestion) => {
     nonce.current += 1;
     setFlyTo({ lat: place.lat, lng: place.lng, zoom: place.zoom, nonce: nonce.current });
@@ -187,7 +193,12 @@ export function MapPage() {
             >
               HiringMap
             </Link>
-            <SearchBox onPick={pickPlace} onNearMe={nearMe} />
+            <SearchBox
+              onPick={pickPlace}
+              onPickRole={pickRole}
+              onNearMe={nearMe}
+              activeRole={filters.q}
+            />
             <StatusPill loading={loading} result={result} />
           </div>
           <div className="bg-card/95 border-border rounded-xl border p-2 shadow-sm backdrop-blur">

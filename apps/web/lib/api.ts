@@ -5,6 +5,7 @@ import type {
   JobFilterState,
   MapPinsResponse,
   PlaceSuggestion,
+  RoleSuggestion,
 } from "@hiringmap/shared-types";
 
 import { getEnv } from "./env";
@@ -84,6 +85,14 @@ export async function fetchJob(id: number, signal?: AbortSignal): Promise<JobDet
 
 export async function fetchFiltersMeta(signal?: AbortSignal): Promise<FiltersMeta> {
   return request<FiltersMeta>("/api/v1/meta/filters", { signal: signal ?? null });
+}
+
+export async function searchRoles(q: string, signal?: AbortSignal): Promise<RoleSuggestion[]> {
+  // The endpoint requires two characters; asking sooner just 422s.
+  if (q.trim().length < 2) return [];
+  return request<RoleSuggestion[]>(`/api/v1/search/roles?q=${encodeURIComponent(q.trim())}`, {
+    signal: signal ?? null,
+  });
 }
 
 export async function searchPlaces(q: string, signal?: AbortSignal): Promise<PlaceSuggestion[]> {

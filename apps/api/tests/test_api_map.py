@@ -378,3 +378,86 @@ async def test_place_search_finds_a_locality(client: AsyncClient) -> None:
 
 async def test_place_search_ignores_an_empty_query(client: AsyncClient) -> None:
     assert (await client.get("/api/v1/search/places?q=%20")).json() == []
+
+
+async def test_role_search_ranks_by_openings(client: AsyncClient, session: AsyncSession) -> None:
+    """The filter chips only cover 13 domains. Most of what people search for
+    is a title, so the box has to offer those too, commonest first."""
+    await seed_company(
+        session,
+        "Acme",
+        titles=[("Backend Engineer", Domain.ENGINEERING), ("Data Engineer", Domain.DATA_AI)],
+    )
+    await seed_company(session, "Globex", titles=[("Backend Engineer", Domain.ENGINEERING)])
+
+    response = await client.get("/api/v1/search/roles", params={"q": "engineer"})
+    assert response.status_code == 200
+    rows = response.json()
+    assert [row["title"] for row in rows][:1] == ["Backend Engineer"]
+    assert rows[0]["open_jobs"] == 2
+    counts = [row["open_jobs"] for row in rows]
+    assert counts == sorted(counts, reverse=True), "not ranked by openings"
+
+
+async def test_role_search_groups_spelling_variants(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    """Grouped on the normalized title, so one role is one suggestion rather
+    than one per capitalisation."""
+    await seed_company(session, "Acme", titles=[("Backend Engineer", Domain.ENGINEERING)])
+    await seed_company(session, "Globex", titles=[("backend engineer", Domain.ENGINEERING)])
+
+    rows = (await client.get("/api/v1/search/roles", params={"q": "backend"})).json()
+    assert len(rows) == 1, "the same role suggested twice"
+    assert rows[0]["open_jobs"] == 2
+
+
+async def test_role_search_matches_the_middle_of_a_title(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    """People type the distinctive word, not the start of the title."""
+    await seed_company(session, "Acme", titles=[("Senior Flutter Developer", Domain.ENGINEERING)])
+    rows = (await client.get("/api/v1/search/roles", params={"q": "flutter"})).json()
+    assert [row["title"] for row in rows] == ["Senior Flutter Developer"]
+
+
+async def test_role_search_needs_two_characters(client: AsyncClient) -> None:
+    assert (await client.get("/api/v1/search/roles", params={"q": "e"})).status_code == 422
+
+
+async def test_a_role_with_no_match_returns_nothing(client: AsyncClient) -> None:
+    response = await client.get("/api/v1/search/roles", params={"q": "zzznotarolezzz"})
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+async def test_picking_a_role_narrows_the_pins(client: AsyncClient, session: AsyncSession) -> None:
+    """The box sets `q`, which the pins endpoint already honoured. This pins
+    that the two actually meet, which is the whole feature."""
+    await seed_company(
+        session,
+        "Acme",
+        titles=[("Backend Engineer", Domain.ENGINEERING), ("Product Designer", Domain.DESIGN)],
+    )
+    bbox = "68,6,98,37"
+    everything = (await client.get("/api/v1/map/pins", params={"bbox": bbox, "zoom": 4})).json()
+    narrowed = (
+        await client.get("/api/v1/map/pins", params={"bbox": bbox, "zoom": 4, "q": "designer"})
+    ).json()
+    assert everything["total_jobs"] == 2
+    assert narrowed["total_jobs"] == 1
+
+
+async def test_role_search_also_reaches_jobs_by_company_name(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    """`q` matches company as well as title, so typing an employer filters the
+    map to them -- the search box is the only way to reach that."""
+    await seed_company(session, "Zomato", titles=[("Backend Engineer", Domain.ENGINEERING)])
+    await seed_company(session, "Swiggy", titles=[("Backend Engineer", Domain.ENGINEERING)])
+    rows = (
+        await client.get(
+            "/api/v1/map/pins", params={"bbox": "68,6,98,37", "zoom": 4, "q": "zomato"}
+        )
+    ).json()
+    assert rows["total_jobs"] == 1

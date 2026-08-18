@@ -16,7 +16,13 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hiringmap.api.cache import cached_json, store_json
-from hiringmap.api.schemas import CityFacet, DomainFacet, FiltersMeta, PlaceSuggestion
+from hiringmap.api.schemas import (
+    CityFacet,
+    DomainFacet,
+    FiltersMeta,
+    PlaceSuggestion,
+    RoleSuggestion,
+)
 from hiringmap.config import get_settings
 from hiringmap.db import get_redis, get_session
 from hiringmap.enums import Domain, JobStatus
@@ -135,6 +141,53 @@ async def filters_meta(
     )
     await store_json(redis, FILTERS_CACHE_KEY, meta.model_dump(mode="json"), FILTERS_TTL_SECONDS)
     return meta
+
+
+@router.get("/search/roles", response_model=list[RoleSuggestion])
+@limiter.limit("120/minute")
+async def search_roles(
+    request: Request,
+    response: Response,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    q: Annotated[str, Query(min_length=2, max_length=80)],
+    limit: Annotated[int, Query(ge=1, le=25)] = 8,
+) -> list[RoleSuggestion]:
+    """Job titles matching the query, most openings first.
+
+    The filter chips only cover the 13 domains. Most of what people actually
+    search for -- "devops", "flutter", "chartered accountant" -- is a title,
+    and until now the search box could only find places.
+
+    Grouped on the normalized title so "Sr. Backend Engineer" and "Senior
+    Backend Engineer" are one suggestion rather than two, and matched with
+    ILIKE against the trigram index on ``jobs.title``.
+    """
+    needle = q.strip()
+    if not needle:
+        return []
+
+    pattern = f"%{needle}%"
+    rows = (
+        await session.execute(
+            sa.select(
+                sa.func.min(Job.title).label("title"),
+                sa.func.count(Job.id).label("open_jobs"),
+                sa.func.mode().within_group(Job.domain).label("domain"),
+            )
+            .where(
+                Job.status == JobStatus.ACTIVE,
+                sa.or_(Job.title.ilike(pattern), Job.title_normalized.ilike(pattern)),
+            )
+            .group_by(Job.title_normalized)
+            .order_by(sa.desc("open_jobs"))
+            .limit(limit)
+        )
+    ).all()
+
+    return [
+        RoleSuggestion(title=row.title, open_jobs=int(row.open_jobs), domain=row.domain)
+        for row in rows
+    ]
 
 
 @router.get("/search/places", response_model=list[PlaceSuggestion])
